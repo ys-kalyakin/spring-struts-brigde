@@ -27,6 +27,13 @@ replay_pid*
 target/
 .mvn/wrapper/*.jar
 
+# maven-release-plugin working files (release:prepare leftovers)
+pom.xml.releaseBackup
+release.properties
+pom.xml.tag
+pom.xml.next
+release-pom.xml
+
 # MkDocs site build output
 site/
 
