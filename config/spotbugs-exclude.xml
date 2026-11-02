@@ -107,6 +107,14 @@
     </Or>
   </Match>
 
+  <!-- The shared test server is constructed once per test suite and throws
+       ServletException when the webapp cannot be deployed; a factory method
+       would churn every module's @BeforeAll for no test-value. -->
+  <Match>
+    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
+    <Class name="~org\.apache\.struts\.spring\.testsupport\.TomcatTestServer"/>
+  </Match>
+
   <!-- Serializable Struts 1 classes hold non-serializable runtime handles
        (servlet context, session state, datasource) exactly as upstream does;
        the container serializes what it can and upstream relies on that. -->

@@ -121,6 +121,13 @@
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- shared embedded-Tomcat IT server (consumed test-scope everywhere) -->
+    <dependency>
+      <groupId>io.github.ys-kalyakin.springstruts</groupId>
+      <artifactId>spring-struts1-test-support</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-simple</artifactId>

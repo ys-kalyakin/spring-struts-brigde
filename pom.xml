@@ -40,6 +40,7 @@
     <module>spring-struts1-taglib</module>
     <module>spring-struts1-tiles</module>
     <module>spring-struts1-starter</module>
+    <module>spring-struts1-test-support</module>
     <module>spring-struts1-apps</module>
     <module>spring-struts1-benchmarks</module>
   </modules>
@@ -300,6 +301,7 @@
             <excludeArtifact>spring-struts1-mailreader</excludeArtifact>
             <excludeArtifact>spring-struts1-demo</excludeArtifact>
             <excludeArtifact>spring-struts1-benchmarks</excludeArtifact>
+            <excludeArtifact>spring-struts1-test-support</excludeArtifact>
           </excludeArtifacts>
         </configuration>
       </plugin>
