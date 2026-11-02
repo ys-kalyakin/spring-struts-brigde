@@ -32,7 +32,7 @@ Group `io.github.ys-kalyakin.springstruts`:
 | `spring-struts1-tiles` | Tiles definitions, controllers, and `TilesAction` (the 1.x-compatible stack) |
 | `spring-struts1-starter` | Spring Boot auto-configuration of the engine: `spring.struts1.*` properties, front-servlet registration with the classic mapping, `RequestContextFilter`, default-servlet handling for embedded containers |
 
-The ported weblegacy test applications (`spring-struts1-apps/` — `blank`, `examples`, `cookbook`, `mailreader`) run as the integration-test suite against the assembled starter; [`spring-struts1-apps/demo`](spring-struts1-apps/demo/) is a minimal migration example.
+The ported weblegacy test applications (`spring-struts1-apps/` — `blank`, `examples`, `cookbook`, `mailreader`) run as the integration-test suite against the assembled starter; [`spring-struts1-apps/demo`](spring-struts1-apps/demo/) is a minimal migration example. The internal [`spring-struts1-test-support`](spring-struts1-test-support/) module holds the embedded-Tomcat test server shared by all integration tests — it is consumed with test scope and never published.
 
 ## Getting started
 
@@ -42,18 +42,18 @@ Add the starter (it brings the whole engine) and the tag libraries your JSPs use
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-starter</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-taglib</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
 </dependency>
 <!-- Only if you use Tiles: -->
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-tiles</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

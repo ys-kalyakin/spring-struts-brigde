@@ -115,6 +115,7 @@ jobs:
             spring-struts1-apps/examples/target/*.war
             spring-struts1-apps/cookbook/target/*.war
             spring-struts1-apps/mailreader/target/*.war
+            spring-struts1-apps/demo/target/*.war
           if-no-files-found: error
           retention-days: 7
 

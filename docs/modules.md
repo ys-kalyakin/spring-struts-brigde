@@ -18,3 +18,5 @@ All artifacts are published under the group `io.github.ys-kalyakin.springstruts`
 ## Test applications
 
 The ported weblegacy test applications ([spring-struts1-apps](https://github.com/ys-kalyakin/spring-struts-brigde/tree/main/spring-struts1-apps) — `blank`, `examples`, `cookbook`, `mailreader`) run as the integration-test suite against the assembled starter; [demo](https://github.com/ys-kalyakin/spring-struts-brigde/tree/main/spring-struts1-apps/demo) is a minimal migration example — the migration guide's [checking section](MIGRATION.md#checking-against-the-demo) shows how it is reproduced.
+
+The internal [spring-struts1-test-support](https://github.com/ys-kalyakin/spring-struts-brigde/tree/main/spring-struts1-test-support) module holds the embedded-Tomcat test server shared by all integration tests; it is consumed with test scope and never published.
