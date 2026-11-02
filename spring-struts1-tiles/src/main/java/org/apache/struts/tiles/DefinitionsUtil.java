@@ -250,7 +250,6 @@ public class DefinitionsUtil extends TilesUtil implements ComponentConstants {
                 servletConfig);
 
         } catch (Exception ex) {
-            ex.printStackTrace();
             throw new DefinitionsFactoryException(
                 "Can't populate DefinitionsFactoryConfig class from 'web.xml'.",
                 ex);

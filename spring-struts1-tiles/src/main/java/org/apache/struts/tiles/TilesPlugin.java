@@ -260,7 +260,6 @@ public class TilesPlugin implements PlugIn {
         } catch (Exception ex) {
             String message = "Can't populate DefinitionsFactoryConfig class from 'web.xml'";
             log.debug(message, ex);
-            ex.printStackTrace();
             UnavailableException e2 = new UnavailableException(message);
             e2.initCause(ex);
             throw e2;

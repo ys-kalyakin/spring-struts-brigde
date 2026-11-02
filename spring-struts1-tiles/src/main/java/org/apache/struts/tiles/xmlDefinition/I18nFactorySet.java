@@ -292,8 +292,7 @@ public class I18nFactorySet extends FactorySet {
             }
 
         } catch (ClassCastException ex) {
-            log.error("I18nFactorySet.getDefinitionsFactoryKey");
-            ex.printStackTrace();
+            log.error("Failed to read the session locale in I18nFactorySet.getDefinitionsFactoryKey", ex);
         }
 
         return locale;
@@ -486,13 +485,10 @@ public class I18nFactorySet extends FactorySet {
                 return xmlDefinitions;
             }
 
-            // Check if parser already exist.
-            // Doesn't seem to work yet.
-            //if( xmlParser == null )
-            if (true) {
-                xmlParser = new XmlParser();
-                xmlParser.setValidating(isValidatingParser);
-            }
+            // A cached parser across files never worked reliably (upstream
+            // note below), so a fresh validating parser is created per parse.
+            xmlParser = new XmlParser();
+            xmlParser.setValidating(isValidatingParser);
 
             // Check if definition set already exist.
             if (xmlDefinitions == null) {
@@ -502,10 +498,6 @@ public class I18nFactorySet extends FactorySet {
             xmlParser.parse(input, xmlDefinitions);
 
         } catch (SAXException ex) {
-            if (log.isDebugEnabled()) {
-                log.debug("Error while parsing file '{}'.", filename);
-                ex.printStackTrace();
-            }
             throw new DefinitionsFactoryException(
                 "Error while parsing file '" + filename + "'. " + ex.getMessage(),
                 ex);

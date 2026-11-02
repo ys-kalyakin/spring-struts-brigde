@@ -146,7 +146,6 @@ public class GetAttributeTag extends SpringTagSupport implements ComponentConsta
         try {
             pageContext.getOut().print(value);
         } catch (IOException ex) {
-            ex.printStackTrace();
             throw new JspException ("Error - tag.getProperty : IOException ", ex);
         }
 

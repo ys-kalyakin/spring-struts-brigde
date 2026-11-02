@@ -67,7 +67,6 @@ public class InitDefinitionsTag extends SpringTagSupport
             TilesUtil.createDefinitionsFactory(
                 pageContext.getServletContext(), factoryConfig);
         } catch (DefinitionsFactoryException ex) {
-            ex.printStackTrace();
             throw new JspException(ex);
         }
         return SKIP_BODY;

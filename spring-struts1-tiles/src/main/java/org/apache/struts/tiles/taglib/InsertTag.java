@@ -552,7 +552,6 @@ public class InsertTag extends DefinitionTagSupport
         } catch (DefinitionsFactoryException ex) {
             if (log.isDebugEnabled()) {
                 log.debug("processDefinitionName {}", name, ex);
-                ex.printStackTrace();
             }
 
             // Save exception to be able to show it later

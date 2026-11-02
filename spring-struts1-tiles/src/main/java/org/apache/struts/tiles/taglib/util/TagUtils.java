@@ -116,7 +116,6 @@ public class TagUtils {
         // Default value doesn't matter because we have already check it
         int scope = getScope(scopeName, PageContext.PAGE_SCOPE);
 
-        //return pageContext.getAttribute( beanName, scope );
         return getAttribute(beanName, scope, pageContext);
     }
 
@@ -309,7 +308,6 @@ public class TagUtils {
             throw new JspException(ex);
 
         } catch (DefinitionsFactoryException ex) {
-            if (debug) ex.printStackTrace();
             // Save exception to be able to show it later
             saveException(pageContext, ex);
             throw new JspException(ex);
