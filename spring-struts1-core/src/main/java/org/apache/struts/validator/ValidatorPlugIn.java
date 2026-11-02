@@ -54,11 +54,6 @@ public class ValidatorPlugIn implements PlugIn {
     public static final String STOP_ON_ERROR_KEY =
         "org.apache.struts.validator.STOP_ON_ERROR";
 
-    /*
-     * The module configuration for our owning module.
-     */
-//   private ModuleConfig config = null;
-
     /**
      * The {@link ActionServlet} owning this application.
      */
@@ -138,7 +133,6 @@ public class ValidatorPlugIn implements PlugIn {
         throws ServletException {
 
         // Remember our associated configuration and servlet
-//      this.config = config;
         this.servlet = servlet;
 
         // Verify only one instance of the plugin is loaded per module
@@ -171,7 +165,6 @@ public class ValidatorPlugIn implements PlugIn {
         log.debug("Destroying ValidatorPlugin");
 
         servlet = null;
-//      config = null;
 
         destroyResources();
     }

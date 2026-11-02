@@ -199,14 +199,6 @@ public class DigestingPlugIn implements PlugIn {
                 + "' found in '" + source + "'");
         }
 
-//        Digester3:
-//        RulesModule rules = new FromXmlRulesModule() {
-//            @Override
-//            protected void loadRules() {
-//                loadXMLRules(configURL);
-//            }
-//        };
-//        return DigesterLoader.newLoader(rules).newDigester();
         return DigesterLoader.createDigester(configURL);
     }
 

@@ -25,21 +25,18 @@ public class ValidWhenEvaluator extends ValidWhenBaseVisitor<ValidWhenResult<?>>
     @Override
     public ValidWhenResult<?> visitDecimal(ValidWhenParser.DecimalContext ctx) {
         String s = ctx.getText();
-//        System.out.println("Decimal: " + s);
         return new ValidWhenResultBigDecimal(s);
     }
 
     @Override
     public ValidWhenResult<?> visitInteger(ValidWhenParser.IntegerContext ctx) {
         String s = ctx.getText();
-//        System.out.println("Integer: " + s);
         return new ValidWhenResultInteger(s);
     }
 
     @Override
     public ValidWhenResult<?> visitString(ValidWhenParser.StringContext ctx) {
         final String s = ctx.getText();
-//        System.out.println("String: " + s);
         return new ValidWhenResultString(s.substring(1, s.length() - 1));
     }
 
@@ -69,21 +66,18 @@ public class ValidWhenEvaluator extends ValidWhenBaseVisitor<ValidWhenResult<?>>
     }
 
     private ValidWhenResult<?> visitField(String property) {
-//        System.out.println("Field: " + property);
         return new ValidWhenResultString(ValidatorUtils.getValueAsString(form, property));
     }
 
     @Override
     public ValidWhenResult<?> visitLiteralNull(ValidWhenParser.LiteralNullContext ctx) {
         super.visitLiteralNull(ctx);
-//        System.out.println("NULL");
         return new ValidWhenResultString(null);
     }
 
     @Override
     public ValidWhenResult<?> visitLiteralThis(ValidWhenParser.LiteralThisContext ctx) {
         super.visitLiteralThis(ctx);
-//        System.out.println("*this*");
         return new ValidWhenResultString(value);
     }
 
@@ -91,8 +85,6 @@ public class ValidWhenEvaluator extends ValidWhenBaseVisitor<ValidWhenResult<?>>
     public ValidWhenResult<?> visitJoinedExpression(ValidWhenParser.JoinedExpressionContext ctx) {
         boolean b1 = extracted(ctx.e1);
         boolean b2 = extracted(ctx.e2);
-
-//        System.out.println(b1 + " " + ctx.j.getText() + " " + b2);
 
         boolean ret = false;
         switch (ctx.j.getType()) {
@@ -120,7 +112,6 @@ public class ValidWhenEvaluator extends ValidWhenBaseVisitor<ValidWhenResult<?>>
         ValidWhenResult<?> v1 = ctx.v1.accept(this);
         ValidWhenResult<?> v2 = ctx.v2.accept(this);
 
-//        System.out.println(v1 + " " + ctx.c.start.getText() + " " + v2);
         ValidWhenComparison comp = ValidWhenComparison.getComp(ctx.c.start.getType());
 
         return new ValidWhenResultBoolean(comp == null ? false : comp.compare(v1, v2));

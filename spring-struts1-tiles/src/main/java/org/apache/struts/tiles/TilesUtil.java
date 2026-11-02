@@ -186,13 +186,4 @@ public class TilesUtil {
             throw new FactoryNotFoundException("Can't get definitions factory from context.");
         }
     }
-
-    /**
-     * Reset internal state.
-     * This method is used by test suites to reset the class to its original state.
-     */
-    protected static void testReset() {
-        implAlreadySet = false;
-        tilesUtilImpl = new TilesUtilImpl();
-    }
 }

@@ -50,7 +50,6 @@ public class XmlListAttribute extends XmlAttribute {
      * @param value Object to add.
      */
     public void add(Object value) {
-    //list.add( value );
       // To correct a bug in digester, we need to check the object type
       // Digester doesn't call correct method according to object type ;-(
         if (value instanceof XmlAttribute) {

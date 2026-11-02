@@ -8,9 +8,10 @@ import org.apache.struts.action.ActionServlet;
 import org.apache.struts.action.PlugIn;
 
 /**
- * Simple plugin replacing the weblegacy blank's ValidatorPlugIn (the
- * validator arrives in phase 3): records its lifecycle in the servlet
- * context so the integration run can verify init/destroy.
+ * Simple plugin that records its lifecycle in the servlet context so the
+ * integration run can verify init/destroy. Configured in struts-config.xml
+ * alongside the ValidatorPlugIn (which is exercised on its own by the
+ * welcome-form validation flow).
  */
 public class TestPlugin implements PlugIn {
 

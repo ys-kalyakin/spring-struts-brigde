@@ -1,7 +1,5 @@
 package org.apache.struts.tiles.xmlDefinition;
 
-import java.io.BufferedInputStream;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -246,65 +244,14 @@ public class XmlParser {
     public void parse(InputStream in, XmlDefinitionsSet definitions) throws IOException, SAXException {
         try {
       // set first object in stack
-    //digester.clear();
             digester.push(definitions);
       // parse
             digester.parse(in);
             in.close();
         } catch (SAXException e) {
-      //throw new ServletException( "Error while parsing " + mappingConfig, e);
             throw e;
         }
 
-    }
-
-    /**
-     * Main method to check file syntax.
-     */
-    public static void main(String[] args) {
-  //String filename = "E:/programs/jakarta-tomcat/webapps/wtiles-struts/WEB-INF/tiles-examples-defs.xml";
-        String filename = "E:/programs/jakarta-tomcat-4.0.3/webapps/wtiles-struts/WEB-INF/tiles-examples-defs.xml";
-  //String filename = "E:/programs/jakarta-tomcat/webapps/wtiles-struts/WEB-INF/tilesDefinitions.xml";
-  //String filename = "E:/programs/jakarta-tomcat/webapps/wtiles-channel/WEB-INF/componentDefinitions.xml";
-  //String filename2 = "E:/programs/jakarta-tomcat/webapps/wtiles-tutorial/WEB-INF/componentDefinitions.xml";
-
-
-        if (args.length > 1) {
-            filename = args[1];
-        } // end if
-
-        System.out.println("Read file '" + filename  + "'");
-
-        InputStream input = null;
-  // InputStream input2 = null;
-    // Open file
-        try {
-            input = new BufferedInputStream(
-                             new FileInputStream(filename));
-    //    input2 = new BufferedInputStream(
-          //                   new FileInputStream( filename2) );
-        } catch (IOException ex) {
-            System.out.println("can't open file '" + filename + "' : " + ex.getMessage());
-        }
-    // Check file syntax
-        if (input == null) {
-            System.out.println("no file parsed");
-            return;
-        }
-        try {
-            XmlParser parser = new XmlParser();
-            parser.setValidating(true);
-            XmlDefinitionsSet definitions = new XmlDefinitionsSet();
-            System.out.println("  Parse file");
-            parser.parse(input, definitions);
-      //  System.out.println( "  Check file 2" );
-      //parser.parse( input2, definitions);
-            System.out.println("  done.");
-            System.out.println("  Result : " + definitions.toString());
-        } catch (Exception ex) {
-            System.out.println("Error during parsing '" + filename + "' : " + ex.getMessage());
-            ex.printStackTrace();
-        }
     }
 
 }

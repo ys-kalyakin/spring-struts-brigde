@@ -33,8 +33,6 @@ public class XmlDefinition extends ComponentDefinition {
       */
     public XmlDefinition() {
         super();
-   //if(debug)
-     //System.out.println( "create definition" );
     }
 
   /**
