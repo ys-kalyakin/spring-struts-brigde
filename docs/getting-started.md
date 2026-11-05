@@ -21,6 +21,8 @@ Add the starter (it brings the whole engine) and the tag libraries your JSPs use
 </dependency>
 ```
 
+These artifacts are published to [Maven Central](https://central.sonatype.com/) under the group `io.github.ys-kalyakin.springstruts` — a release version like the one above resolves from Central with no extra repository configuration (`-SNAPSHOT` builds additionally need the [Central Portal snapshot repository](https://central.sonatype.com/repository/maven-snapshots/)).
+
 Point the starter at your `struts-config.xml`:
 
 ```properties
