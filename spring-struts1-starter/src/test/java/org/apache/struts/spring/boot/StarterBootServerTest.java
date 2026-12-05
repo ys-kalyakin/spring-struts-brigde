@@ -100,6 +100,30 @@ class StarterBootServerTest {
         assertTrue(
             messages.toString().contains("com.example.SecureRequestProcessor"),
             "Startup failure must name the offending value: " + messages);
+        assertTrue(messages.toString().contains("cannot be loaded"),
+            "Startup failure must explain the class problem: " + messages);
+        assertTrue(messages.toString()
+                .contains("org.apache.struts.spring.RequestProcessor"),
+            "Startup failure must name the required base type: " + messages);
+    }
+
+    @Test
+    void customProcessorClassStartsAndHandlesRequests() throws Exception {
+        try (ConfigurableApplicationContext context = new SpringApplication(
+                App.class).run("--server.port=0",
+                "--spring.struts1.config"
+                    + "=classpath:struts-config-custom-processor.xml")) {
+            String base = baseUrl(context);
+            HttpResponse<String> response =
+                get(base + "/welcome.do?name=Custom");
+
+            assertEquals(200, response.statusCode(), response.body());
+            assertEquals("custom",
+                response.headers().firstValue("X-Test-Processor").orElse(null),
+                "The configured request processor must run");
+            assertTrue(response.body().contains("form-name=Custom"),
+                "The built-in lifecycle must continue after preprocess");
+        }
     }
 
     @Test

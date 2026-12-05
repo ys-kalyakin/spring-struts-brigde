@@ -224,6 +224,11 @@ class StrutsEngineRegistrarTest {
         assertTrue(
             thrown.getMessage().contains("com.example.SecureRequestProcessor"),
             "Error must name the offending value: " + thrown.getMessage());
+        assertTrue(thrown.getMessage().contains("cannot be loaded"),
+            "Error must explain the class problem: " + thrown.getMessage());
+        assertTrue(thrown.getMessage()
+                .contains("org.apache.struts.spring.RequestProcessor"),
+            "Error must name the required base type: " + thrown.getMessage());
         context.close();
     }
 

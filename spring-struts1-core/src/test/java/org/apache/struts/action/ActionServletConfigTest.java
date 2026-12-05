@@ -122,6 +122,11 @@ class ActionServletConfigTest {
             "Error must name the offending value: " + message);
         assertTrue(message.contains("The default module"),
             "Error must name the module: " + message);
+        assertTrue(message.contains("cannot be loaded"),
+            "Error must explain the class problem: " + message);
+        assertTrue(message.contains(
+                "org.apache.struts.spring.RequestProcessor"),
+            "Error must name the required base type: " + message);
     }
 
     @Test

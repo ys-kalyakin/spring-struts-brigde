@@ -77,6 +77,24 @@ public class StrutsInstanceResolver implements ApplicationContextAware {
     }
 
     /**
+     * Create a request processor for one module through Spring, so its
+     * dependencies are injected and bean post-processors apply. Processors
+     * are engine-owned per-module instances, not context singletons.
+     */
+    public RequestProcessor createRequestProcessor(String type)
+        throws ClassNotFoundException {
+        Class<?> clazz = loadClass(type);
+        if (!RequestProcessor.class.isAssignableFrom(clazz)) {
+            throw new IllegalArgumentException("Class " + type
+                + " does not extend " + RequestProcessor.class.getName());
+        }
+        return (RequestProcessor) applicationContext
+            .getAutowireCapableBeanFactory()
+            .createBean(clazz, AutowireCapableBeanFactory.AUTOWIRE_NO,
+                false);
+    }
+
+    /**
      * Resolve a fresh form instance for the given form bean configuration.
      */
     public ActionForm resolveForm(FormBeanConfig config) throws Exception {

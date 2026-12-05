@@ -35,3 +35,25 @@ spring.struts1.mapping.url-pattern=*.do,/action/*
 ```
 
 Module configs cannot be bound next to the scalar `config` key as a typed map, so they are read from the `Environment` by property name — the classic `config/<prefix>` contract, one property per module prefix.
+
+## Custom request processors
+
+A module can replace the built-in request lifecycle by naming a class that
+extends `org.apache.struts.spring.RequestProcessor` in its controller
+configuration:
+
+```xml
+<controller processorClass="com.example.AuditRequestProcessor"/>
+```
+
+The engine creates one Spring-managed instance per module, so dependencies
+can be injected; it initializes the instance before the first request and
+destroys it at shutdown. The instance serves all requests of its module
+concurrently, so hook implementations must be stateless or thread-safe. The
+classic default and `TilesRequestProcessor` values, as well as an absent
+attribute, keep the built-in lifecycle; a class that cannot be loaded or does
+not extend the engine's base type fails startup.
+
+The available hooks, their order, and the steps for porting a classic
+`RequestProcessor` subclass are described in the
+[migration guide](MIGRATION.md#custom-request-processors).

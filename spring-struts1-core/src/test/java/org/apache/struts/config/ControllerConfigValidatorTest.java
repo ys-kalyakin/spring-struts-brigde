@@ -2,6 +2,8 @@ package org.apache.struts.config;
 
 import org.junit.jupiter.api.Test;
 
+import org.apache.struts.spring.RequestProcessor;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,7 +19,7 @@ class ControllerConfigValidatorTest {
     }
 
     @Test
-    void customProcessorClassFailsStartup() {
+    void unloadableProcessorClassFailsStartup() {
         ModuleConfig config = module("");
         config.getControllerConfig()
             .setProcessorClass("com.example.SecureRequestProcessor");
@@ -29,7 +31,31 @@ class ControllerConfigValidatorTest {
         assertTrue(message.contains("processorClass"));
         assertTrue(message.contains("com.example.SecureRequestProcessor"));
         assertTrue(message.contains("The default module"));
-        assertTrue(message.contains("org.apache.struts.tiles.TilesRequestProcessor"));
+        assertTrue(message.contains("cannot be loaded"));
+        assertTrue(message.contains(RequestProcessor.class.getName()));
+    }
+
+    @Test
+    void incompatibleProcessorClassFailsStartup() {
+        ModuleConfig config = module("");
+        config.getControllerConfig().setProcessorClass("java.lang.String");
+
+        UnsupportedControllerConfigException thrown = assertThrows(
+            UnsupportedControllerConfigException.class,
+            () -> ControllerConfigValidator.validate(config));
+        String message = thrown.getMessage();
+        assertTrue(message.contains("java.lang.String"));
+        assertTrue(message.contains("does not extend"));
+        assertTrue(message.contains(RequestProcessor.class.getName()));
+    }
+
+    @Test
+    void processorSubclassStarts() {
+        ModuleConfig config = module("");
+        config.getControllerConfig()
+            .setProcessorClass(CustomProcessor.class.getName());
+
+        assertDoesNotThrow(() -> ControllerConfigValidator.validate(config));
     }
 
     @Test
@@ -114,5 +140,8 @@ class ControllerConfigValidatorTest {
         config.getControllerConfig().setBufferSize(4096);
 
         assertDoesNotThrow(() -> ControllerConfigValidator.validate(config));
+    }
+
+    public static class CustomProcessor extends RequestProcessor {
     }
 }

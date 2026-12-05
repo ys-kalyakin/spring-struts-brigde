@@ -176,7 +176,6 @@ silently skipping the configured logic.
 
 | `<controller>` setting | Treatment | Why |
 |---|---|---|
-| `processorClass` other than `org.apache.struts.action.RequestProcessor` or `org.apache.struts.tiles.TilesRequestProcessor` | **startup error** | A custom request processor's logic (authentication, audit, output post-processing) would silently not run |
 | `catalog` / `command` other than the classic defaults (`struts` / `servlet-standard`) | **startup error** | commons-chain configuration has no meaning on the engine |
 | `bufferSize` other than the classic default (`4096`) | **warning**, the application starts | a tuning knob with no implemented effect; uploads use the container's multipart settings |
 
@@ -185,13 +184,75 @@ tiles-forward behavior natively. Every other controller setting — the
 multipart limits, `locale`, `contentType`, `nocache`, the forward/page
 patterns — is honored.
 
-**Migrating a custom request processor.** When the startup error names your
-`processorClass`, re-express the processor's `process*` overrides with the
-Spring mechanisms before removing the attribute: request-level logic
-(authentication, headers, audit) as a servlet filter or a Spring MVC
-interceptor, action-level logic in the action bean itself, and the remaining
-processing (populate, validation, exception handling) is already provided by
-the engine.
+## Custom request processors
+
+`processorClass` is supported per module. A class extending
+`org.apache.struts.spring.RequestProcessor` replaces the built-in request
+lifecycle for that module; the classic default
+(`org.apache.struts.action.RequestProcessor`),
+`org.apache.struts.tiles.TilesRequestProcessor`, an empty value or an absent
+attribute keep the built-in lifecycle. A class that cannot be loaded or does
+not extend the engine's base type fails startup with an error naming the
+property, the value, the module prefix and the required superclass.
+
+```xml
+<controller processorClass="com.example.AuditRequestProcessor"/>
+```
+
+The processor is created through Spring once per module, so dependencies can
+be injected:
+
+```java
+package com.example;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import org.apache.struts.spring.RequestProcessor;
+import org.springframework.beans.factory.annotation.Autowired;
+
+public class AuditRequestProcessor extends RequestProcessor {
+
+    @Autowired
+    private AuditService auditService;
+
+    @Override
+    protected boolean processPreprocess(HttpServletRequest request,
+        HttpServletResponse response) {
+        auditService.record(request);
+        return true; // false only when this hook completed the response
+    }
+}
+```
+
+The engine exposes these hooks, in pipeline order:
+
+- `processPreprocess` — before every other stage; return `false` when the
+  response is complete and the rest of the pipeline must be skipped.
+- `processMultipart`, `processContent`, `processNoCache`, `processLocale` —
+  request preparation.
+- `processActionForm`, `processPopulate`, `processValidate` — form lifecycle;
+  `processValidate` returning `true` stops the pipeline.
+- `processActionPerform` — invokes the action and returns its forward.
+- `processForwardConfig` — forward or redirect, including Tiles definitions
+  resolved through `DefinitionForwardResolver` beans.
+- `processException` — declarative exception handling.
+
+`init(ActionServlet, ModuleConfig, ServletContext,
+StrutsInstanceResolver)` is called once before the first request; subclasses
+overriding it must call `super.init`. `destroy()` is called at application
+shutdown. One instance serves all requests of its module, and the hooks run
+concurrently: implementations must be stateless or thread-safe.
+
+Porting a classic processor is a source change, not just a dependency swap:
+change the superclass to `org.apache.struts.spring.RequestProcessor`, adjust
+the hook signatures to the engine's parameters, and keep `processorClass`
+pointing at the ported class. The classic-only API (`processRoles`,
+`processPath`, module-relative forward helpers and commons-chain
+integration) is not part of the engine; keep that logic in a servlet filter,
+a Spring MVC interceptor, or an overridden hook. The engine's base class is
+not source-compatible with classic
+`org.apache.struts.action.RequestProcessor` subclasses.
 
 ## Checking against the demo
 

@@ -5,13 +5,16 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.apache.struts.spring.RequestProcessor;
+
 /**
  * Validates the <code>&lt;controller&gt;</code> configuration of a module
  * against the controller properties this engine implements. The parser
  * accepts every attribute of the classic DTD, but the engine implements only
  * part of them; a property the engine ignores would otherwise be silently
- * skipped, and a custom request processor's logic (authentication, audit,
- * output post-processing) would simply not run.
+ * skipped. A custom <code>processorClass</code> is accepted when it extends
+ * the engine's {@link RequestProcessor}; a class the engine cannot use fails
+ * startup instead of running without its logic.
  *
  * <p>Validation runs for every module at configuration registration, on both
  * startup paths that share the configuration parser.</p>
@@ -58,21 +61,48 @@ public final class ControllerConfigValidator {
         validateBufferSize(controller, prefix);
     }
 
+    /**
+     * Whether the value selects the built-in request lifecycle: absent,
+     * empty, the classic default class, or the Tiles class.
+     */
+    public static boolean isBuiltInProcessorClass(String value) {
+        if (value == null) {
+            return true;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() || SUPPORTED_PROCESSOR_CLASSES.contains(trimmed);
+    }
+
     private static void validateProcessorClass(ControllerConfig controller,
         String prefix) {
         String value = controller.getProcessorClass();
-        if (value == null) {
+        if (isBuiltInProcessorClass(value)) {
             return;
         }
         String trimmed = value.trim();
-        if (trimmed.isEmpty() || SUPPORTED_PROCESSOR_CLASSES.contains(trimmed)) {
-            return;
+        Class<?> clazz;
+        try {
+            ClassLoader cl = Thread.currentThread().getContextClassLoader();
+            clazz = (cl != null) ? cl.loadClass(trimmed)
+                : Class.forName(trimmed);
+        } catch (ClassNotFoundException | LinkageError e) {
+            UnsupportedControllerConfigException failure =
+                new UnsupportedControllerConfigException(
+                    describeModule(prefix) + " sets processorClass to \""
+                        + trimmed + "\", which cannot be loaded. Custom request"
+                        + " processors must extend "
+                        + RequestProcessor.class.getName()
+                        + " (see the migration guide).");
+            failure.initCause(e);
+            throw failure;
         }
-        throw new UnsupportedControllerConfigException(describeModule(prefix)
-            + " sets processorClass to \"" + trimmed + "\", which the engine"
-            + " does not implement. Supported processor classes: "
-            + SUPPORTED_PROCESSOR_CLASSES + ". Port the processor's logic to"
-            + " Spring MVC interceptors or filters (see the migration guide).");
+        if (!RequestProcessor.class.isAssignableFrom(clazz)) {
+            throw new UnsupportedControllerConfigException(describeModule(prefix)
+                + " sets processorClass to \"" + trimmed + "\", which does not"
+                + " extend " + RequestProcessor.class.getName()
+                + ". Custom request processors must extend that class"
+                + " (see the migration guide).");
+        }
     }
 
     private static void validateChainSettings(ControllerConfig controller,

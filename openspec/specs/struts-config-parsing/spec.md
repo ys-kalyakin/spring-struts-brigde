@@ -50,20 +50,34 @@ All declared modules SHALL be parsed at startup and registered under their prefi
 - **WHEN** the init-param `config/dispatch` points to a missing file
 - **THEN** startup fails with an error naming that file
 
-### Requirement: Startup failure on an unsupported processor class
-At startup, each module's controller configuration SHALL be validated against the processor classes the engine supports. A `processorClass` other than a supported processor class SHALL fail application startup with an error naming the property, the offending value, and the module prefix. The supported processor classes are the classic default request processor and the Tiles request processor, whose forwarding behavior the engine implements natively.
+### Requirement: Startup validation of the request processor class
 
-#### Scenario: Custom processor class fails startup
-- **WHEN** a module's `struts-config.xml` declares `<controller processorClass="com.example.SecureRequestProcessor"/>`
-- **THEN** startup fails with an error naming `processorClass`, the value `com.example.SecureRequestProcessor`, and the module prefix
+At startup, each module's `processorClass` SHALL be validated. An empty value, the classic default class, and the Tiles processor class SHALL select the built-in lifecycle. Any other value SHALL name a class that loads and extends the engine's public request processor base type; otherwise startup SHALL fail with an error naming the property, the value, the module prefix, and the required base type.
 
-#### Scenario: Supported processor classes start
-- **WHEN** the default module declares `processorClass="org.apache.struts.action.RequestProcessor"` and a module declares `processorClass="org.apache.struts.tiles.TilesRequestProcessor"`
-- **THEN** both modules start without errors
+#### Scenario: Custom processor subclass starts
+
+- **WHEN** a module declares a `processorClass` whose class extends the engine's request processor base type
+- **THEN** the module starts and the class is used as that module's request processor
+
+#### Scenario: Unloadable processor class fails startup
+
+- **WHEN** a module declares a `processorClass` that cannot be loaded
+- **THEN** startup fails with an error naming `processorClass`, the value, the module prefix, and the required base type
+
+#### Scenario: Incompatible processor class fails startup
+
+- **WHEN** a module declares a `processorClass` that loads but does not extend the engine's request processor base type
+- **THEN** startup fails with an error naming `processorClass`, the value, the module prefix, and the required base type
+
+#### Scenario: Built-in processor classes start
+
+- **WHEN** a module declares the classic default processor class or the Tiles processor class
+- **THEN** the module starts without errors and uses the built-in lifecycle
 
 #### Scenario: Empty and absent processor class start
-- **WHEN** a module declares `<controller/>` without `processorClass`, and another declares `processorClass=""`
-- **THEN** the classic default processor class applies and both modules start without errors
+
+- **WHEN** a module declares `<controller/>` without `processorClass`, or declares `processorClass=""`
+- **THEN** the built-in lifecycle applies and the module starts without errors
 
 ### Requirement: Startup failure on commons-chain controller settings
 A controller configuration whose `catalog` or `command` attribute differs from the classic default value SHALL fail application startup with an error naming the property, the offending value, and the module prefix, because commons-chain configuration has no meaning on the engine and the chain logic it selects would be silently skipped.
