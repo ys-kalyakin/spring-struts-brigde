@@ -150,6 +150,16 @@ class EngineRequestProcessingTest {
     }
 
     @Test
+    void actionRedirectAppendsRuntimeParameters() throws Exception {
+        HttpResponse<String> resp = get("/RedirectWithParams.do");
+        assertEquals(302, resp.statusCode(), resp.headers().toString());
+        String location = resp.headers().firstValue("Location").orElse("");
+        assertTrue(location.contains("/done.jsp"), location);
+        assertTrue(location.contains("name=Ivan+Petrov"), location);
+        assertTrue(location.contains("id=42"), location);
+    }
+
+    @Test
     void dispatchForwardRendersInSameRequest() throws Exception {
         HttpResponse<String> resp = get("/GlobalForward.do");
         assertEquals(200, resp.statusCode());

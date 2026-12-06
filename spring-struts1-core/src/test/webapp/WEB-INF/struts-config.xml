@@ -48,6 +48,8 @@
 
         <action path="/Redirect" type="org.apache.struts.spring.it.RedirectAction"/>
 
+        <action path="/RedirectWithParams" type="org.apache.struts.spring.it.RedirectWithParamsAction"/>
+
         <action path="/Boom" type="org.apache.struts.spring.it.BoomAction"/>
 
         <action path="/LocalBoom" type="org.apache.struts.spring.it.BoomAction">

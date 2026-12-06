@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.apache.struts.Globals;
 import org.apache.struts.action.ActionForm;
 import org.apache.struts.action.ActionMapping;
+import org.apache.struts.action.ActionRedirect;
 import org.apache.struts.action.ActionServlet;
 import org.apache.struts.action.ActionServletWrapper;
 import org.apache.struts.config.ActionConfig;
@@ -266,6 +267,22 @@ public class RequestUtils {
                 // Set the multipart request handler for our ActionForm.
                 ((ActionForm) bean).setMultipartRequestHandler(multipartHandler);
             }
+        }
+    }
+
+    /**
+     * Populate the parameters of the specified redirect from the request,
+     * including every value of multi-valued parameters.
+     *
+     * @param redirect the redirect whose parameters are populated
+     * @param request  the request whose parameters are used
+     */
+    public static void populate(ActionRedirect redirect,
+        HttpServletRequest request) {
+        Enumeration<String> names = request.getParameterNames();
+        while (names.hasMoreElements()) {
+            String name = names.nextElement();
+            redirect.addParameter(name, request.getParameterValues(name));
         }
     }
 
