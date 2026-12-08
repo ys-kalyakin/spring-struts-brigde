@@ -131,6 +131,8 @@
       <Class name="~org\.apache\.struts\.taglib\.html\.MessagesTag"/>
       <Class name="~org\.apache\.struts\.taglib\.logic\.IterateTag"/>
       <Class name="~org\.apache\.struts\.tiles\.ActionController"/>
+      <Class name="~org\.apache\.struts\.webapp\.dispatch\.ActionDispatcherExample"/>
+      <Class name="~org\.apache\.struts\.webapp\.dispatch\.EventActionDispatcherExample"/>
     </Or>
   </Match>
 
@@ -166,6 +168,13 @@
       <Class name="~org\.apache\.struts\.apps\.mailreader\.actions\.RegistrationAction"/>
       <Class name="~org\.apache\.struts\.apps\.mailreader\.actions\.SubscriptionAction"/>
     </Or>
+  </Match>
+
+  <!-- The reference CompareTagBase exposes its value field as public; making
+       it private or adding accessors only would change the drop-in API. -->
+  <Match>
+    <Bug pattern="PA_PUBLIC_PRIMITIVE_ATTRIBUTE"/>
+    <Class name="~org\.apache\.struts\.taglib\.logic\.CompareTagBase"/>
   </Match>
 
   <!-- Upstream deliberately catches NullPointerException where a failed

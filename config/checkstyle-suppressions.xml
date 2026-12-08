@@ -27,9 +27,40 @@
   <suppress checks="ConstantNameCheck"
             files="[\\/]tiles[\\/]taglib[\\/]util[\\/]TagUtils\.java"/>
 
+  <!-- Reference utility classes expose public constructors; hiding them
+       would change the drop-in public API. -->
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]taglib[\\/]html[\\/]Constants\.java"/>
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]taglib[\\/]nested[\\/]NestedPropertyHelper\.java"/>
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]tiles[\\/]TilesUtil\.java"/>
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]tiles[\\/]taglib[\\/]util[\\/]TagUtils\.java"/>
+
   <!-- Documentation files: javadoc contains URLs and HTML examples that cannot
        be wrapped without breaking the rendered documentation. -->
   <suppress checks="LineLengthCheck"
             files="[\\/]package-info\.java"/>
+
+  <!-- The reference org.apache.struts.Constants has an implicit public
+       constructor. Hiding it would change the drop-in public API, so the
+       utility-class rule is suppressed for this one type. -->
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]org[\\/]apache[\\/]struts[\\/]Constants\.java"/>
+
+  <!-- The reference utility classes expose public constructors and are not
+       final; hiding the constructors or making them final changes the
+       drop-in public API. -->
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]org[\\/]apache[\\/]struts[\\/]Globals\.java"/>
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]org[\\/]apache[\\/]struts[\\/]util[\\/]RequestUtils\.java"/>
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]org[\\/]apache[\\/]struts[\\/]validator[\\/]FieldChecks\.java"/>
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]org[\\/]apache[\\/]struts[\\/]validator[\\/]Resources\.java"/>
+  <suppress checks="HideUtilityClassConstructor"
+            files="[\\/]validwhen[\\/]ValidWhen\.java"/>
 
 </suppressions>

@@ -22,8 +22,8 @@ import jakarta.servlet.jsp.PageContext;
  */
 public class TilesUtil {
 
-    /** Non-instantiable utility class; protected because DefinitionsUtil extends it. */
-    protected TilesUtil() {
+    /** Public constructor kept for reference compatibility. */
+    public TilesUtil() {
     }
 
     /** The implementation of tilesUtilImpl */

@@ -299,7 +299,31 @@ definition. If the application declares its own `DefinitionForwardResolver`,
 that resolver wins and the plugin does not add a second one. `TilesPreProcessor`
 is not provided because it depends on commons-chain.
 
-## Functional limitations
+## Compatibility coverage matrix
+
+The build compares the bridge's public API with the published weblegacy/struts1
+`1.5.0-RC2` artifacts during `./mvnw verify` (japicmp). Each row names the
+reference area, its status, and the evidence that proves it. Reports are
+written under `target/japicmp/` in the corresponding module.
+
+| Reference area | Bridge status | Evidence |
+|---|---|---|
+| `struts-core`: `org.apache.struts.action`, `config`, `util`, `validator`, `upload`, `spring` compatibility types | Ported; public API gate passes | `spring-struts1-core/target/japicmp/core-api-compat.{diff,xml,html}`; unit tests in `spring-struts1-core/src/test/java` |
+| `struts-core`: `org.apache.struts.Constants` and `struts.url.caseSensitive` | Ported | `ModuleConfigTest` (default, `true`, `false`, parsed `set-property`) |
+| `struts-core`: `RequestUtils.applicationClass(String, ClassLoader)` | Ported with the reference loader fallback | `RequestUtilsApplicationClassTest` |
+| `struts-core`: classic `ActionServlet` hooks `initConfigDigester`, `splitAndResolvePaths` | Ported; protected hooks are covered by focused tests | `ActionServletHooksTest` |
+| `struts-extras`: `org.apache.struts.extras.actions` (`DownloadAction`, `LocaleAction`, `SwitchAction` and the existing dispatch family) | Ported into `spring-struts1-core`; public API gate passes | `spring-struts1-core/target/japicmp/extras-api-compat.{diff,xml,html}`; `DownloadActionTest`, `LocaleActionTest`, `SwitchActionTest` |
+| `struts-taglib`: bean/html/logic/nested tag libraries | Ported; public API gate passes | `spring-struts1-taglib/target/japicmp/taglib-api-compat.{diff,xml,html}`; taglib tests and the ported JSP applications |
+| `struts-tiles`: Tiles 1.x definitions, controllers and tag library | Ported; public API gate passes | `spring-struts1-tiles/target/japicmp/tiles-api-compat.{diff,xml,html}`; Tiles tests and the examples application |
+| Reference applications: `blank`, `cookbook`, `examples`, `mailreader`, `mailreader-dao` | Ported as integration tests | `spring-struts1-apps/*` test suites |
+| `struts-el`, `struts-faces`, `struts-scripting`, `struts-tiles2` | Out of scope | not compared or published |
+| `org.apache.struts.chain.*`, `org.apache.struts.dispatcher.*`, `ActionServlet#initChain()`, `TilesPreProcessor` | Out of scope by design | japicmp exclusions in the parent POM with rationales; a non-default `dispatcher` remains a startup error |
+
+`ActionServlet#initChain()` is intentionally absent: it exists in the
+reference only to configure commons-chain, which this project does not
+implement. The corresponding japicmp exclusion is declared in the parent POM
+next to the other documented exclusions.
+
 
 The engine implements the classic `<controller>` configuration partially.
 To keep a migration honest, startup validates every module's `<controller>`

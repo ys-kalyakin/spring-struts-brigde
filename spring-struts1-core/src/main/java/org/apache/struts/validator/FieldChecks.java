@@ -32,8 +32,8 @@ import org.slf4j.LoggerFactory;
  */
 public class FieldChecks implements Serializable {
 
-    /** Suppresses default constructor, non-instantiable utility class. */
-    private FieldChecks() {
+    /** Public constructor kept for reference compatibility. */
+    public FieldChecks() {
     }
     private static final long serialVersionUID = 6466045187316462715L;
 

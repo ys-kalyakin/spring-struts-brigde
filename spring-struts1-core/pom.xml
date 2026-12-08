@@ -34,6 +34,63 @@
           </execution>
         </executions>
       </plugin>
+      <!-- Reference API comparison: core against struts-core, and core
+           against struts-extras (the dispatch/extras types live in core). -->
+      <plugin>
+        <groupId>com.github.siom79.japicmp</groupId>
+        <artifactId>japicmp-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>core-api-compat</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>cmp</goal>
+            </goals>
+            <configuration>
+              <oldVersion>
+                <dependency>
+                  <groupId>io.github.weblegacy</groupId>
+                  <artifactId>struts-core</artifactId>
+                  <version>${weblegacy.version}</version>
+                  <type>jar</type>
+                </dependency>
+              </oldVersion>
+              <newVersion>
+                <file>
+                  <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                </file>
+              </newVersion>
+            </configuration>
+          </execution>
+          <execution>
+            <id>extras-api-compat</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>cmp</goal>
+            </goals>
+            <configuration>
+              <oldVersion>
+                <dependency>
+                  <groupId>io.github.weblegacy</groupId>
+                  <artifactId>struts-extras</artifactId>
+                  <version>${weblegacy.version}</version>
+                  <type>jar</type>
+                </dependency>
+              </oldVersion>
+              <newVersion>
+                <file>
+                  <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                </file>
+              </newVersion>
+              <parameter>
+                <includes>
+                  <include>org.apache.struts.extras.*</include>
+                </includes>
+              </parameter>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Published to Maven Central: mandatory sources and javadoc jars
            (version and configuration from the parent pluginManagement) -->
       <plugin>

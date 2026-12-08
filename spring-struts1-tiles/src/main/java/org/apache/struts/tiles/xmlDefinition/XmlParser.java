@@ -1,5 +1,7 @@
 package org.apache.struts.tiles.xmlDefinition;
 
+import java.io.BufferedInputStream;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
@@ -252,6 +254,20 @@ public class XmlParser {
             throw e;
         }
 
+    }
+
+    /**
+     * Standalone helper that parses one definitions file and reports errors.
+     */
+    public static void main(String[] args) throws Exception {
+        if (args.length != 1) {
+            System.err.println("Usage: XmlParser <definitions.xml>");
+            return;
+        }
+        try (InputStream input = new BufferedInputStream(
+            new FileInputStream(args[0]))) {
+            new XmlParser().parse(input, new XmlDefinitionsSet());
+        }
     }
 
 }

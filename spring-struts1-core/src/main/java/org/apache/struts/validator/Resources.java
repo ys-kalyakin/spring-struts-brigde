@@ -32,8 +32,8 @@ import org.slf4j.LoggerFactory;
  */
 public class Resources {
 
-    /** Suppresses default constructor, non-instantiable utility class. */
-    private Resources() {
+    /** Public constructor kept for reference compatibility. */
+    public Resources() {
     }
 
     /**

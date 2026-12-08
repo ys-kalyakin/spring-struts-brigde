@@ -1,5 +1,6 @@
 package org.apache.struts.util;
 
+import java.io.Serializable;
 import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.Map;
@@ -14,7 +15,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Ported from weblegacy/struts1 1.5.x (org.apache.struts.util.MessageResources).</p>
  */
-public abstract class MessageResources {
+public abstract class MessageResources implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     private static final Logger log =
         LoggerFactory.getLogger(MessageResources.class);

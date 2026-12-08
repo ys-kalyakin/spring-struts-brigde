@@ -9,8 +9,8 @@ import java.io.Serializable;
  */
 public class Globals implements Serializable {
 
-    /** Suppresses default constructor, non-instantiable utility class. */
-    private Globals() {
+    /** Public constructor kept for reference compatibility. */
+    public Globals() {
     }
     private static final long serialVersionUID = 5585920111597892090L;
 

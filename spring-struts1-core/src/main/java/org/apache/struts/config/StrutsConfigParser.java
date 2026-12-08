@@ -36,14 +36,11 @@ public final class StrutsConfigParser {
     }
 
     /**
-     * Parse the configuration resource at the given URL into the module
-     * configuration. A missing or unparsable file fails with the resource
-     * named in the error.
+     * Create a Digester configured with the Struts configuration rules and
+     * the local DTD registrations. The caller owns the returned instance.
      */
-    public static void parse(URL url, ModuleConfig mconfig,
-        boolean validating) throws ServletException {
+    public static Digester createDigester(boolean validating) {
         Digester digester = new Digester();
-        digester.push(mconfig);
         digester.setClassLoader(Thread.currentThread()
             .getContextClassLoader());
         digester.setValidating(validating);
@@ -56,11 +53,25 @@ public final class StrutsConfigParser {
                 digester.register(REGISTRATIONS[i], dtdUrl.toString());
             }
         }
+        return digester;
+    }
+
+    /**
+     * Parse the configuration resource at the given URL into the module
+     * configuration. A missing or unparsable file fails with the resource
+     * named in the error.
+     */
+    public static void parse(URL url, ModuleConfig mconfig,
+        boolean validating) throws ServletException {
+        Digester digester = createDigester(validating);
+        digester.push(mconfig);
         try {
             digester.parse(url);
         } catch (Exception e) {
             throw new ServletException(
                 "Cannot parse configuration resource " + url, e);
+        } finally {
+            digester.clear();
         }
     }
 }

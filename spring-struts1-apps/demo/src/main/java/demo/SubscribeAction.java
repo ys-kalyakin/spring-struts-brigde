@@ -21,7 +21,9 @@ public class SubscribeAction extends Action {
 
     private final String instanceId = UUID.randomUUID().toString();
 
-    private final SubscribeService subscribeService;
+    private static final long serialVersionUID = 1L;
+
+    private final transient SubscribeService subscribeService;
 
     public SubscribeAction(SubscribeService subscribeService) {
         this.subscribeService = subscribeService;

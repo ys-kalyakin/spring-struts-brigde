@@ -5,11 +5,14 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.apache.struts.Constants;
 import org.apache.struts.config.ActionConfig;
+import org.apache.struts.config.BaseConfig;
 import org.apache.struts.config.ControllerConfig;
 import org.apache.struts.config.ExceptionConfig;
 import org.apache.struts.config.FormBeanConfig;
@@ -24,7 +27,7 @@ import org.apache.struts.config.PlugInConfig;
  * <p>Ported from weblegacy/struts1 1.5.x
  * (org.apache.struts.config.impl.ModuleConfigImpl).</p>
  */
-public class ModuleConfigImpl implements ModuleConfig {
+public class ModuleConfigImpl extends BaseConfig implements ModuleConfig {
 
     private static final long serialVersionUID = 1L;
 
@@ -35,7 +38,7 @@ public class ModuleConfigImpl implements ModuleConfig {
     protected ControllerConfig controllerConfig = new ControllerConfig();
 
     /** Has this module been completely configured yet? */
-    protected boolean configured = false;
+    // inherited from BaseConfig
 
     /** The set of action configurations for this module, keyed by path. */
     protected Map<String, ActionConfig> actionConfigs = new LinkedHashMap<>();
@@ -338,7 +341,7 @@ public class ModuleConfigImpl implements ModuleConfig {
 
     @Override
     public void freeze() {
-        configured = true;
+        super.freeze();
 
         // classic wildcard matching: build the matcher over the frozen
         // action configurations
@@ -352,9 +355,24 @@ public class ModuleConfigImpl implements ModuleConfig {
     /** The wildcard matcher over the action configurations, after freeze. */
     protected org.apache.struts.config.ActionConfigMatcher matcher = null;
 
-    protected void throwIfConfigured() {
-        if (configured) {
-            throw new IllegalStateException("Configuration is frozen");
+    /**
+     * Set an arbitrary module property and honor the URL case-sensitivity
+     * switch: action paths are keyed either case-sensitively or
+     * case-insensitively, matching the reference behavior.
+     */
+    @Override
+    public void setProperty(String key, String value) {
+        super.setProperty(key, value);
+
+        if (Constants.STRUTS_URL_CASESENSITIVE.equals(key)) {
+            Map<String, ActionConfig> replacement;
+            if (Boolean.parseBoolean(value)) {
+                replacement = new LinkedHashMap<>();
+            } else {
+                replacement = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            }
+            replacement.putAll(actionConfigs);
+            actionConfigs = replacement;
         }
     }
 }

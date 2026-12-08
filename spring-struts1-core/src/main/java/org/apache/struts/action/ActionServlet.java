@@ -3,6 +3,7 @@ package org.apache.struts.action;
 import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.beanutils.BeanUtils;
+import org.apache.commons.digester.Digester;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
@@ -76,6 +78,9 @@ public class ActionServlet extends HttpServlet
 
     /** Should the Digester validate the configuration XML against its DTD? */
     protected boolean validating = true;
+
+    /** The retained configuration digester, created by the classic hook. */
+    protected Digester configDigester;
 
     /**
      * Default request processor class for modules that do not declare an
@@ -212,7 +217,19 @@ public class ActionServlet extends HttpServlet
      * Classic hook for subclasses that own a configuration digester.
      */
     protected void destroyConfigDigester() {
-        // No digester is retained by the engine.
+        configDigester = null;
+    }
+
+    /**
+     * Return the configuration digester, creating it through the classic
+     * extension point on first use. Subclasses may override this method to
+     * add rules or replace the digester entirely.
+     */
+    protected Digester initConfigDigester() throws ServletException {
+        if (configDigester == null) {
+            configDigester = StrutsConfigParser.createDigester(validating);
+        }
+        return configDigester;
     }
 
     /**
@@ -442,30 +459,7 @@ public class ActionServlet extends HttpServlet
         ModuleConfigFactory factoryObject = ModuleConfigFactory.createFactory();
         ModuleConfig mconfig = factoryObject.createModuleConfig(prefix);
 
-        for (String file : configValue.split("\\s*,\\s*")) {
-            String path = file.trim();
-            if (path.isEmpty()) {
-                continue;
-            }
-            URL url = null;
-            try {
-                // The environment-backed adapter of Boot mode resolves
-                // classpath: resources itself; the classic servlet resolves
-                // against the servlet context.
-                if (getServletConfig()
-                    instanceof EnvironmentServletConfig envConfig) {
-                    url = envConfig.resolveResource(path);
-                } else {
-                    url = getServletContext().getResource(path);
-                }
-            } catch (java.net.MalformedURLException e) {
-                throw new UnavailableException(
-                    "Malformed configuration resource path " + path);
-            }
-            if (url == null) {
-                throw new UnavailableException(
-                    "Missing configuration resource " + path);
-            }
+        for (URL url : splitAndResolvePaths(configValue)) {
             parseModuleConfigFile(url, mconfig);
         }
 
@@ -511,11 +505,76 @@ public class ActionServlet extends HttpServlet
     }
 
     /**
+     * Resolve a comma-separated list of configuration resources through the
+     * Boot environment adapter, the servlet context and the class loader, as
+     * the reference does. Subclasses may override to customize resolution.
+     */
+    protected List<URL> splitAndResolvePaths(String paths)
+        throws ServletException {
+        List<URL> resolved = new ArrayList<>();
+        if (paths == null) {
+            return resolved;
+        }
+
+        for (String raw : paths.split("\\s*,\\s*")) {
+            String path = raw.trim();
+            if (path.isEmpty()) {
+                continue;
+            }
+            try {
+                URL url = null;
+                if (getServletConfig()
+                    instanceof EnvironmentServletConfig envConfig) {
+                    url = envConfig.resolveResource(path);
+                }
+                if (url == null && path.startsWith("/")) {
+                    url = getServletContext().getResource(path);
+                }
+                if (url != null) {
+                    resolved.add(url);
+                    continue;
+                }
+
+                ClassLoader loader =
+                    Thread.currentThread().getContextClassLoader();
+                if (loader == null) {
+                    loader = getClass().getClassLoader();
+                }
+                Enumeration<URL> resources = loader.getResources(path);
+                if (!resources.hasMoreElements()) {
+                    throw new UnavailableException(
+                        "Missing configuration resource " + path);
+                }
+                while (resources.hasMoreElements()) {
+                    resolved.add(resources.nextElement());
+                }
+            } catch (java.net.MalformedURLException e) {
+                throw new ServletException(
+                    "Malformed configuration resource path " + path, e);
+            } catch (IOException e) {
+                throw new ServletException(
+                    "Cannot resolve configuration resource " + path, e);
+            }
+        }
+
+        return resolved;
+    }
+
+    /**
      * Parse a single configuration file into the given module configuration.
      */
     protected void parseModuleConfigFile(URL url, ModuleConfig mconfig)
         throws ServletException {
-        StrutsConfigParser.parse(url, mconfig, validating);
+        Digester digester = initConfigDigester();
+        digester.push(mconfig);
+        try {
+            digester.parse(url);
+        } catch (Exception e) {
+            throw new ServletException(
+                "Cannot parse configuration resource " + url, e);
+        } finally {
+            digester.clear();
+        }
     }
 
     /**
@@ -1168,13 +1227,13 @@ public class ActionServlet extends HttpServlet
     }
 
     @Override
-    protected void doGet(HttpServletRequest request,
+    public void doGet(HttpServletRequest request,
         HttpServletResponse response) throws IOException, ServletException {
         process(request, response);
     }
 
     @Override
-    protected void doPost(HttpServletRequest request,
+    public void doPost(HttpServletRequest request,
         HttpServletResponse response) throws IOException, ServletException {
         process(request, response);
     }

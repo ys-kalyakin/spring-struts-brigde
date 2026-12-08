@@ -51,7 +51,7 @@ public class ActionConfig extends BaseConfig {
     private boolean singleton = true;
 
     /** Has this component been completely configured? */
-    protected boolean configured;
+    // inherited from BaseConfig
 
     /** The internal action identifier for this action mapping. */
     protected String actionId;
@@ -698,7 +698,7 @@ public class ActionConfig extends BaseConfig {
         configured = true;
     }
 
-    protected void throwIfConfigured() {
+    public void throwIfConfigured() {
         if (configured) {
             throw new IllegalStateException("Configuration is frozen");
         }

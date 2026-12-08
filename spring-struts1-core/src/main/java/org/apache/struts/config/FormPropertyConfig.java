@@ -1,5 +1,7 @@
 package org.apache.struts.config;
 
+import java.lang.reflect.InvocationTargetException;
+
 /**
  * A JavaBean representing the configuration information of a
  * <code>&lt;form-property&gt;</code> element from a Struts configuration file.
@@ -32,21 +34,27 @@ public class FormPropertyConfig extends BaseConfig {
     }
 
     public FormPropertyConfig(String name, String type, String initial) {
-        setName(name);
-        setType(type);
-        setInitial(initial);
+        this(name, type, initial, 0);
     }
 
     public FormPropertyConfig(String name, String type, String initial,
         int size) {
-        this(name, type, initial);
-        setSize(size);
+        this(name, type, initial, null, size);
     }
 
     public FormPropertyConfig(String name, String type, String initial,
-        String role) {
-        this(name, type, initial);
-        setRole(role);
+        String reset) {
+        this(name, type, initial, reset, 0);
+    }
+
+    public FormPropertyConfig(String name, String type, String initial,
+        String reset, int size) {
+        super();
+        setName(name);
+        setType(type);
+        setInitial(initial);
+        setReset(reset);
+        setSize(size);
     }
 
     public String getName() {
@@ -145,6 +153,34 @@ public class FormPropertyConfig extends BaseConfig {
     private Class<?> loadTypeClass() throws ClassNotFoundException {
         ClassLoader cl = Thread.currentThread().getContextClassLoader();
         return (cl != null) ? cl.loadClass(type) : Class.forName(type);
+    }
+
+    /**
+     * Inherit property values from the given configuration where this
+     * configuration does not define them.
+     */
+    public void inheritFrom(FormPropertyConfig config)
+        throws IllegalAccessException, InvocationTargetException,
+            InstantiationException, ClassNotFoundException {
+        throwIfConfigured();
+
+        if (getInitial() == null) {
+            setInitial(config.getInitial());
+        }
+
+        if (getName() == null) {
+            setName(config.getName());
+        }
+
+        if (getSize() == 0) {
+            setSize(config.getSize());
+        }
+
+        if (getType() == null) {
+            setType(config.getType());
+        }
+
+        inheritProperties(config);
     }
 
     @Override

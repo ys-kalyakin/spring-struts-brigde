@@ -70,6 +70,10 @@
     <!-- maven-checkstyle-plugin 3.6.0 bundles Checkstyle 9.3; run the current stable 10.x line instead -->
     <checkstyle.version>10.26.1</checkstyle.version>
     <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
+    <!-- Reference API comparison: the published weblegacy/struts1 line this
+         project must stay compatible with (Maven Central). -->
+    <weblegacy.version>1.5.0-RC2</weblegacy.version>
+    <japicmp-plugin.version>0.27.0</japicmp-plugin.version>
     <central-publishing-plugin.version>0.11.0</central-publishing-plugin.version>
     <maven-source-plugin.version>3.3.1</maven-source-plugin.version>
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
@@ -218,6 +222,35 @@
               </goals>
             </execution>
           </executions>
+        </plugin>
+        <!-- Reference API comparison. Modules add executions that name the
+             reference artifact; the parameter block is shared so exclusions
+             live in one place. Links below explain each intentional gap:
+             chain and dispatcher are not implemented; TilesPreProcessor
+             depends on commons-chain; initChain only configures it. -->
+        <plugin>
+          <groupId>com.github.siom79.japicmp</groupId>
+          <artifactId>japicmp-maven-plugin</artifactId>
+          <version>${japicmp-plugin.version}</version>
+          <configuration>
+            <parameter>
+              <onlyBinaryIncompatible>true</onlyBinaryIncompatible>
+              <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+              <breakBuildOnSourceIncompatibleModifications>false</breakBuildOnSourceIncompatibleModifications>
+              <ignoreMissingClasses>true</ignoreMissingClasses>
+              <accessModifier>public</accessModifier>
+              <excludes>
+                <exclude>org.apache.struts.chain.*</exclude>
+                <exclude>org.apache.struts.dispatcher.*</exclude>
+                <exclude>org.apache.struts.tiles.commands.TilesPreProcessor</exclude>
+                <exclude>org.apache.struts.action.ActionServlet#initChain()</exclude>
+                <!-- Takes org.apache.struts.chain.contexts.ActionContext:
+                     commons-chain is intentionally out of scope. -->
+                <exclude>org.apache.struts.config.FormBeanConfig#createActionForm(org.apache.struts.chain.contexts.ActionContext)</exclude>
+                <exclude>org.apache.struts.extras.actions.ActionDispatcher#dispatch(org.apache.struts.chain.contexts.ActionContext)</exclude>
+              </excludes>
+            </parameter>
+          </configuration>
         </plugin>
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>

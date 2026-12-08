@@ -43,6 +43,71 @@ class ModuleConfigTest {
     }
 
     @Test
+    void constantsExposeTheReferenceKey() {
+        assertEquals("struts.url.caseSensitive",
+            org.apache.struts.Constants.STRUTS_URL_CASESENSITIVE);
+    }
+
+    @Test
+    void actionPathsAreCaseSensitiveByDefault() {
+        org.apache.struts.config.impl.ModuleConfigImpl config =
+            new org.apache.struts.config.impl.ModuleConfigImpl();
+        ActionConfig action = new ActionConfig();
+        action.setPath("/Welcome");
+        config.addActionConfig(action);
+
+        assertNull(config.findActionConfig("/welcome"));
+    }
+
+    @Test
+    void caseInsensitivePropertySwitchesLookup() {
+        org.apache.struts.config.impl.ModuleConfigImpl config =
+            new org.apache.struts.config.impl.ModuleConfigImpl();
+        ActionConfig action = new ActionConfig();
+        action.setPath("/Welcome");
+        config.addActionConfig(action);
+
+        config.setProperty(org.apache.struts.Constants.STRUTS_URL_CASESENSITIVE,
+            "false");
+
+        assertSame(action, config.findActionConfig("/welcome"));
+        // Setting the property again keeps the registered entries.
+        config.setProperty(org.apache.struts.Constants.STRUTS_URL_CASESENSITIVE,
+            "false");
+        assertSame(action, config.findActionConfig("/WELCOME"));
+    }
+
+    @Test
+    void caseInsensitivePropertyCanBeReverted() {
+        org.apache.struts.config.impl.ModuleConfigImpl config =
+            new org.apache.struts.config.impl.ModuleConfigImpl();
+        ActionConfig action = new ActionConfig();
+        action.setPath("/Welcome");
+        config.addActionConfig(action);
+
+        config.setProperty(org.apache.struts.Constants.STRUTS_URL_CASESENSITIVE,
+            "false");
+        config.setProperty(org.apache.struts.Constants.STRUTS_URL_CASESENSITIVE,
+            "true");
+
+        assertSame(action, config.findActionConfig("/Welcome"));
+        assertNull(config.findActionConfig("/welcome"));
+    }
+
+    @Test
+    void parsedCaseInsensitivePropertySwitchesLookup() throws Exception {
+        ModuleConfig config = ModuleConfigFactory.createFactory()
+            .createModuleConfig("");
+        java.net.URL url = getClass().getResource(
+            "/org/apache/struts/config/struts-config-casesensitive.xml");
+        assertNotNull(url);
+
+        StrutsConfigParser.parse(url, config, true);
+
+        assertNotNull(config.findActionConfig("/welcome"));
+    }
+
+    @Test
     void formBeanCreatedAndRegistered() {
         ModuleConfig config = ModuleConfigFactory.createFactory()
             .createModuleConfig("");

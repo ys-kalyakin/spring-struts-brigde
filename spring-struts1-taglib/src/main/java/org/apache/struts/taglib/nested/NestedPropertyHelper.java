@@ -51,7 +51,8 @@ import java.util.StringTokenizer;
 public class NestedPropertyHelper {
 
     /** Suppresses default constructor, non-instantiable utility class. */
-    private NestedPropertyHelper() {
+    /** Public constructor kept for reference compatibility. */
+    public NestedPropertyHelper() {
     }
     /* key that the tags can rely on to set the details against */
     public static final String NESTED_INCLUDES_KEY = "<nested-includes-key/>";

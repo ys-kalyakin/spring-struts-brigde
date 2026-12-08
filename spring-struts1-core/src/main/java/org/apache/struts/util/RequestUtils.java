@@ -48,8 +48,8 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
  */
 public class RequestUtils {
 
-    /** Suppresses default constructor, non-instantiable utility class. */
-    private RequestUtils() {
+    /** Public constructor kept for reference compatibility. */
+    public RequestUtils() {
     }
 
     /**
@@ -85,8 +85,7 @@ public class RequestUtils {
         throws ClassNotFoundException, InstantiationException,
         IllegalAccessException, InvocationTargetException,
         NoSuchMethodException {
-        return applicationInstance(className,
-            Thread.currentThread().getContextClassLoader());
+        return applicationInstance(className, null);
     }
 
     /**
@@ -97,9 +96,34 @@ public class RequestUtils {
         throws ClassNotFoundException, InstantiationException,
         IllegalAccessException, InvocationTargetException,
         NoSuchMethodException {
-        Class<?> clazz = (cl != null) ? cl.loadClass(className)
-            : Class.forName(className);
+        Class<?> clazz = applicationClass(className, cl);
         return clazz.getDeclaredConstructor().newInstance();
+    }
+
+    /**
+     * Create and return a fully-qualified class of the given name.
+     */
+    public static Class<?> applicationClass(String className)
+        throws ClassNotFoundException {
+        return applicationClass(className, null);
+    }
+
+    /**
+     * Create and return a fully-qualified class of the given name, using the
+     * supplied class loader, then the thread context loader, then this
+     * class's loader as the reference does.
+     */
+    public static Class<?> applicationClass(String className,
+        ClassLoader classLoader) throws ClassNotFoundException {
+        if (classLoader == null) {
+            classLoader = Thread.currentThread().getContextClassLoader();
+
+            if (classLoader == null) {
+                classLoader = RequestUtils.class.getClassLoader();
+            }
+        }
+
+        return classLoader.loadClass(className);
     }
 
     /**
@@ -669,14 +693,6 @@ public class RequestUtils {
             port);
         serverUri.append(uri);
         return serverUri;
-    }
-
-    /**
-     * Create and return a fully-qualified class of the given name.
-     */
-    public static Class<?> applicationClass(String className)
-        throws ClassNotFoundException {
-        return Class.forName(className);
     }
 
     /**

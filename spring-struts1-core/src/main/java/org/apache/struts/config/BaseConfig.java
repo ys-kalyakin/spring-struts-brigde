@@ -13,10 +13,30 @@ public abstract class BaseConfig implements Serializable {
 
     private static final long serialVersionUID = 4191902198253890200L;
 
+    /** Has this component been completely configured? */
+    protected boolean configured = false;
+
     /**
      * A map of arbitrary properties configured for this component.
      */
     private Properties properties = new Properties();
+
+    /**
+     * Freeze the configuration of this component.
+     */
+    public void freeze() {
+        configured = true;
+    }
+
+    /**
+     * Throw <code>IllegalStateException</code> if the configuration is
+     * frozen.
+     */
+    public void throwIfConfigured() {
+        if (configured) {
+            throw new IllegalStateException("Configuration is frozen");
+        }
+    }
 
     /**
      * Return the arbitrary property value with the given key, if any.
@@ -29,6 +49,7 @@ public abstract class BaseConfig implements Serializable {
      * Set an arbitrary arbitrary property with the given key and value.
      */
     public void setProperty(String key, String value) {
+        throwIfConfigured();
         properties.setProperty(key, value);
     }
 
@@ -58,6 +79,7 @@ public abstract class BaseConfig implements Serializable {
      * that support configuration inheritance.
      */
     protected void inheritProperties(BaseConfig baseConfig) {
+        throwIfConfigured();
         Properties baseProperties = baseConfig.getProperties();
         for (java.util.Enumeration<?> keys = baseProperties.propertyNames();
             keys.hasMoreElements();) {

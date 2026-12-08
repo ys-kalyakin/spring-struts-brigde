@@ -29,7 +29,7 @@ public class FormBeanConfig extends BaseConfig {
     protected String type;
 
     /** Has this component been completely configured? */
-    protected volatile boolean configured = false;
+    // inherited from BaseConfig
 
     /** Whether the dynamic form's mutable property class is restricted. */
     protected boolean restricted;
@@ -187,7 +187,7 @@ public class FormBeanConfig extends BaseConfig {
     /**
      * Throw <code>IllegalStateException</code> if configuration is frozen.
      */
-    protected void throwIfConfigured() {
+    public void throwIfConfigured() {
         if (configured) {
             throw new IllegalStateException("Configuration is frozen");
         }

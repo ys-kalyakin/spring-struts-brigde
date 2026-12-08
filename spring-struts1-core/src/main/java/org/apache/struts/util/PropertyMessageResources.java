@@ -22,6 +22,8 @@ import org.springframework.context.support.ResourceBundleMessageSource;
  */
 public class PropertyMessageResources extends MessageResources {
 
+    private static final long serialVersionUID = 1L;
+
     private static final int MODE_DEFAULT = 0;
 
     private static final int MODE_JSTL = 1;

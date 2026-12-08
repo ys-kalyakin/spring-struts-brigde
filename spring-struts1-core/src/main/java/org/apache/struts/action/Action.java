@@ -21,7 +21,9 @@ import org.apache.struts.util.ModuleUtils;
  *
  * <p>Ported from weblegacy/struts1 1.5.x (org.apache.struts.action.Action).</p>
  */
-public class Action {
+public class Action implements java.io.Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /**
      * The "success" forward name (classic public constant).

@@ -7,7 +7,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import org.apache.struts.action.Action;
 import org.apache.struts.action.ActionForm;
 import org.apache.struts.action.ActionForward;
 import org.apache.struts.action.ActionMapping;
@@ -22,7 +21,7 @@ import org.apache.struts.util.MessageResources;
  * <p>Ported to the spring-struts-bridge engine with the classic Struts 1.3
  * API.</p>
  */
-public class ForwardAction extends Action {
+public class ForwardAction extends BaseAction {
 
     private static final Logger log =
         LoggerFactory.getLogger(ForwardAction.class);

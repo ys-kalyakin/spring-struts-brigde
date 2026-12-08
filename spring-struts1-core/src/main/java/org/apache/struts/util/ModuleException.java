@@ -42,6 +42,12 @@ public class ModuleException extends Exception {
         message = new ActionMessage(key, value0, value1, value2);
     }
 
+    public ModuleException(String key, Object value0, Object value1,
+        Object value2, Object value3) {
+        super(key);
+        message = new ActionMessage(key, value0, value1, value2, value3);
+    }
+
     public ModuleException(String key, Object[] values) {
         super(key);
         message = new ActionMessage(key, values);

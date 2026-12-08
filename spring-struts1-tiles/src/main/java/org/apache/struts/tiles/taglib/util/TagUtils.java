@@ -25,8 +25,8 @@ import org.apache.struts.tiles.NoSuchDefinitionException;
  */
 public class TagUtils {
 
-    /** Suppresses default constructor, non-instantiable utility class. */
-    private TagUtils() {
+    /** Public constructor kept for reference compatibility. */
+    public TagUtils() {
     }
 
     /** Debug flag */

@@ -70,7 +70,7 @@ public abstract class CompareTagBase extends ConditionalTagBase {
      * The value to which the variable specified by other attributes of this
      * tag will be compared.
      */
-    protected String value = null;
+    public String value = null;
 
     public String getValue() {
         return (this.value);

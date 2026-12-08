@@ -27,12 +27,13 @@ A recreation of the **Struts 1** framework on top of modern Spring. An existing 
 |---|---|
 | `Action` | `addErrors`, `addMessages`, `generateToken`, `getErrors`, `getMessages`, `setLocale`, `LOGIN`, `saveMessages(HttpSession, ...)`, `execute(ServletRequest, ServletResponse)` |
 | Messages | `ActionMessages`/`ActionErrors` copy constructors, ordered properties, protected `ActionMessageItem` |
-| `RequestUtils` | `absoluteURL`, `actionURL`, `printableURL`, `serverURL`, request-state helpers |
-| Configuration | action/forward chain properties, form dynamic/restricted accessors, `ModuleConfig.setPrefix`/removal hooks, message-resource mode/loading hooks, missing `Globals` constants |
+| `RequestUtils` | `absoluteURL`, `actionURL`, `printableURL`, `serverURL`, request-state helpers, `applicationClass(String, ClassLoader)` with the reference loader fallback |
+| Configuration | action/forward chain properties, form dynamic/restricted accessors, `ModuleConfig.setPrefix`/removal hooks, message-resource mode/loading hooks, missing `Globals` constants, `struts.url.caseSensitive` |
 | Public classes | `ImageButtonBean`, `Constants`, `ConfigHelper`, `ConfigHelperInterface`, `ModuleConfigPostProcessor`, `ServletContextWriter`, `ForwardingActionForward`, `RedirectingActionForward`, `RequestActionMapping`, `SessionActionMapping` |
-| Classic deployment | `ActionServlet` request API and web.xml mode, optional Spring DI through the root context, `org.apache.struts.action.RequestProcessor` compatibility type, `TilesRequestProcessor`, `RedeployableActionServlet` |
+| Extras actions | `DownloadAction` (with `StreamInfo`, `FileStreamInfo`, `ResourceStreamInfo`), `LocaleAction`, `SwitchAction` |
+| Classic deployment | `ActionServlet` request API and web.xml mode, optional Spring DI through the root context, `initConfigDigester`, `splitAndResolvePaths`, the `org.apache.struts.action.RequestProcessor` compatibility type, `TilesRequestProcessor`, `RedeployableActionServlet` |
 
-Intentionally out of scope: commons-chain (`org.apache.struts.chain.*`) and the dispatcher API, `strutsel`, scripting, JSF/Faces, Tiles 2, and `TilesPreProcessor` (it depends on commons-chain). A non-default `dispatcher` remains a startup error.
+Intentionally out of scope: commons-chain (`org.apache.struts.chain.*`), `ActionServlet#initChain()`, the dispatcher API, `strutsel`, scripting, JSF/Faces, Tiles 2, and `TilesPreProcessor` (it depends on commons-chain). A non-default `dispatcher` remains a startup error.
 
 ## Modules
 
@@ -82,12 +83,18 @@ Then follow the step-by-step [migration guide](docs/MIGRATION.md), or look at [s
 
 ## Code quality checks
 
-The build enforces code style (Checkstyle) and bug patterns (SpotBugs) on every module during `./mvnw verify`; any violation or finding fails the build. The ruleset lives in [config/checkstyle.xml](config/checkstyle.xml) (with documented exclusions in [config/checkstyle-suppressions.xml](config/checkstyle-suppressions.xml)), the SpotBugs exclusion policy in [config/spotbugs-exclude.xml](config/spotbugs-exclude.xml) — every exclusion carries a written rationale and is scoped as tightly as possible. CI uploads the Checkstyle and SpotBugs reports as run artifacts.
+The build enforces code style (Checkstyle) and bug patterns (SpotBugs) on every module during `./mvnw verify`; any violation or finding fails the build. The same lifecycle compares the public API of the core, taglib and tiles artifacts with the pinned weblegacy/struts1 `1.5.0-RC2` reference (japicmp); a binary incompatibility fails the build. Reports are written under `target/japicmp/` and uploaded with the static-analysis reports in CI. The ruleset lives in [config/checkstyle.xml](config/checkstyle.xml) (with documented exclusions in [config/checkstyle-suppressions.xml](config/checkstyle-suppressions.xml)), the SpotBugs exclusion policy in [config/spotbugs-exclude.xml](config/spotbugs-exclude.xml) — every exclusion carries a written rationale and is scoped as tightly as possible.
 
 To run the checks alone:
 
 ```bash
 ./mvnw checkstyle:check spotbugs:check
+```
+
+To skip the reference API comparison for a local iteration (it stays enabled in the default lifecycle and in CI):
+
+```bash
+./mvnw -Djapicmp.skip=true verify
 ```
 
 Generated code (the ANTLR validwhen parser, JMH-generated benchmark classes) is not analyzed.

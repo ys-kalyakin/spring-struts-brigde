@@ -27,7 +27,8 @@ package org.apache.struts.taglib.html;
 public class Constants {
 
     /** Suppresses default constructor, non-instantiable utility class. */
-    private Constants() {
+    /** Public constructor kept for reference compatibility. */
+    public Constants() {
     }
     /**
      * The name of this package.

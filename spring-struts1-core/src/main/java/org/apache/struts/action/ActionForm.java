@@ -1,5 +1,6 @@
 package org.apache.struts.action;
 
+import jakarta.servlet.ServletRequest;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.apache.struts.upload.MultipartRequestHandler;
@@ -12,7 +13,9 @@ import org.apache.struts.upload.MultipartRequestHandler;
  *
  * <p>Ported from weblegacy/struts1 1.5.x (org.apache.struts.action.ActionForm).</p>
  */
-public abstract class ActionForm {
+public abstract class ActionForm implements java.io.Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /**
      * The servlet instance to which we are attached, if any.
@@ -28,7 +31,31 @@ public abstract class ActionForm {
      * Can be used to reset bean properties to their default state, before the
      * properties are repopulated by corresponding request parameters.
      */
+    public void reset(ActionMapping mapping, ServletRequest request) {
+        try {
+            reset(mapping, (HttpServletRequest) request);
+        } catch (ClassCastException e) {
+            // A non-HTTP request has nothing to reset.
+        }
+    }
+
+    /**
+     * Can be used to reset bean properties to their default state, before the
+     * properties are repopulated by corresponding request parameters.
+     */
     public void reset(ActionMapping mapping, HttpServletRequest request) {
+    }
+
+    /**
+     * Validate the properties that have been set for this non-HTTP request.
+     */
+    public ActionErrors validate(ActionMapping mapping,
+        ServletRequest request) {
+        try {
+            return validate(mapping, (HttpServletRequest) request);
+        } catch (ClassCastException e) {
+            return null;
+        }
     }
 
     /**

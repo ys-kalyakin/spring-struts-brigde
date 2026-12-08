@@ -90,6 +90,35 @@
 
   <build>
     <plugins>
+      <!-- Reference API comparison against the weblegacy tiles artifact. -->
+      <plugin>
+        <groupId>com.github.siom79.japicmp</groupId>
+        <artifactId>japicmp-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>tiles-api-compat</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>cmp</goal>
+            </goals>
+            <configuration>
+              <oldVersion>
+                <dependency>
+                  <groupId>io.github.weblegacy</groupId>
+                  <artifactId>struts-tiles</artifactId>
+                  <version>${weblegacy.version}</version>
+                  <type>jar</type>
+                </dependency>
+              </oldVersion>
+              <newVersion>
+                <file>
+                  <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                </file>
+              </newVersion>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <!-- Published to Maven Central: mandatory sources and javadoc jars
            (version and configuration from the parent pluginManagement) -->
       <plugin>

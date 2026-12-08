@@ -28,6 +28,6 @@ public abstract class PopulateEvent {
     /** Population/reset occurs for an ordinary client request. */
     public static final String REQUEST = "request";
 
-    protected PopulateEvent() {
+    public PopulateEvent() {
     }
 }

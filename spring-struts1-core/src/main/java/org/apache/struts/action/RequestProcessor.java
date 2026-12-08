@@ -1,6 +1,7 @@
 package org.apache.struts.action;
 
 import java.io.IOException;
+import java.io.Serializable;
 
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
@@ -25,10 +26,31 @@ import org.apache.struts.util.ModuleUtils;
  * and are therefore not bridged; use the engine hooks instead.</p>
  */
 public class RequestProcessor
-    extends org.apache.struts.spring.RequestProcessor {
+    extends org.apache.struts.spring.RequestProcessor
+    implements Serializable {
+
+    private static final long serialVersionUID = -6430999735913386425L;
+
+    /** Include attribute holding the path info. */
+    public static final String INCLUDE_PATH_INFO =
+        "jakarta.servlet.include.path_info";
+
+    /** Include attribute holding the servlet path. */
+    public static final String INCLUDE_SERVLET_PATH =
+        "jakarta.servlet.include.servlet_path";
 
     public RequestProcessor() {
         super();
+    }
+
+    /**
+     * Initialize the classic processor for one module, deriving the context
+     * and instance resolver from the servlet.
+     */
+    public void init(ActionServlet servlet, ModuleConfig moduleConfig)
+        throws ServletException {
+        super.init(servlet, moduleConfig, servlet.getServletContext(),
+            servlet.getInstanceResolver());
     }
 
     /**
