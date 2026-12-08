@@ -30,6 +30,20 @@ class StrutsEngineConfigurationTest {
     }
 
     @Test
+    void acceptsRelaxedNameAndAllPatterns() {
+        MockEnvironment environment = new MockEnvironment()
+            .withProperty("spring.struts1.mapping.urlPattern",
+                "*.do,/action/*");
+
+        StrutsHandlerMapping mapping = configuration.strutsHandlerMapping(
+            new ActionServlet(), environment);
+
+        assertEquals("*.do", mapping.getServletMapping());
+        assertEquals(java.util.List.of("*.do", "/action/*"),
+            mapping.getServletMappings());
+    }
+
+    @Test
     void defaultsToDoWithoutProperty() {
         StrutsHandlerMapping mapping = configuration.strutsHandlerMapping(
             new ActionServlet(), new MockEnvironment());

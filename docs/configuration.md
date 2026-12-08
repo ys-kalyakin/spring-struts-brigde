@@ -12,7 +12,8 @@ The starter is configured with Spring properties in the `spring.struts1.*` names
 | `spring.struts1.validating` | `true` | Validate the configuration XML while parsing (the classic `validating` init-param). |
 | `spring.struts1.request-processor` | — | Default request processor class for modules that do not declare their own `processorClass`. |
 | `spring.struts1.servlet-name` | `action` | Name of the registered front servlet. |
-| `spring.struts1.mapping.url-pattern` | `*.do` | URL patterns the front servlet is mapped to (the classic servlet-mapping), as a list: `*.do`, `/action/*`. Also read by a manual `@Import(StrutsEngineConfiguration.class)`; the first pattern is used. |
+| `spring.struts1.mapping.url-pattern` | `*.do` | URL patterns the front servlet is mapped to (the classic servlet-mapping), as a list: `*.do`, `/action/*`. The starter adds `/` automatically and routes every configured pattern; the first pattern is used for generated URLs. Also read by a manual `@Import(StrutsEngineConfiguration.class)`. |
+| `spring.struts1.multipart.mode` | `classic` | Multipart handling: `classic` keeps the engine parser and `<controller>` limits; `spring` uses a Spring `MultipartResolver` for both Spring MVC and Struts uploads. |
 
 ## Examples
 
@@ -37,13 +38,39 @@ spring.struts1.mapping.url-pattern=*.do,/action/*
 
 Module configs cannot be bound next to the scalar `config` key as a typed map, so they are read from the `Environment` by property name — the classic `config/<prefix>` contract, one property per module prefix.
 
+`Struts1Properties` and the starter's runtime wiring use Spring Boot's `Binder`, so relaxed names and YAML lists work as usual: `urlPattern`, `url-pattern`, `url-pattern[0]` and a YAML list all bind to the same list. The manual `@Import(StrutsEngineConfiguration.class)` has no Boot `Binder`; it uses the first comma-separated pattern, which is enough for URL generation.
+
+## Root mapping and Spring MVC coexistence
+
+The starter registers the front `DispatcherServlet` for every configured Struts pattern **plus `/`** (deduplicated). The Struts patterns are still the routing contract of `StrutsHandlerMapping`; `/` makes the same servlet the front door for Spring MVC controllers, Actuator endpoints, Boot classpath static resources and webapp-root resources. The container's JSP servlet still owns `*.jsp`, so JSPs are served normally.
+
+Because the root mapping is active, the embedded default-servlet initializer is not registered: Boot's resource handler serves classpath and webapp-root static files, and the JSP servlet serves JSPs. On a standalone container the container's default servlet is untouched. If several patterns are configured, the first one is exposed through `Globals.SERVLET_KEY` and used by Struts tags for generated URLs; all patterns are accepted for routing.
+
 ## Spring MVC interceptors and filters
 
 Interceptors registered for Spring MVC — through `WebMvcConfigurer.addInterceptors` or as `MappedInterceptor` beans — also run for requests routed to Struts actions. Include and exclude path patterns are honored: an interceptor registered for `/api/**` does not run for `/welcome.do`. Interceptors set directly on the `StrutsHandlerMapping` bean run before the MVC interceptors. An interceptor that must not see action traffic should exclude the Struts URL pattern.
 
 The starter registers a `RequestContextFilter` named `springRequestContext` mapped to `/*`, so request-scoped Spring facilities are available to JSPs that are rendered directly. This filter is additive: it does not replace or disable filters registered by the application.
 
-The `ActionServlet` bean is a facade for the classic configuration contract, not a request-handling servlet. The starter maps the `DispatcherServlet` to `spring.struts1.mapping.url-pattern`; `StrutsHandlerMapping` selects the action inside that servlet. No separate `.do` servlet registration is created.
+The `ActionServlet` bean is a facade for the classic configuration contract, not a request-handling servlet. The starter maps the `DispatcherServlet` to `spring.struts1.mapping.url-pattern` plus `/`; `StrutsHandlerMapping` selects the action inside that servlet. No separate `.do` servlet registration is created.
+
+## Message sources
+
+`MessageResourcesMessageSource` follows the Spring `MessageSource` contract: a missing code without a default throws `NoSuchMessageException`, and a supplied default is returned. The classic `???locale.key???` text remains only in `PropertyMessageResources` for Struts tags.
+
+When Boot creates an application `messageSource` (for example from `messages.properties`), the starter keeps it primary and attaches the Struts bundle as its parent; `spring:message` can therefore resolve both application and Struts keys. Named Struts bundles are registered under their keys (for example `alternate`) when that name is free. A user-defined source that is not an `AbstractMessageSource` cannot receive the parent; the named beans remain available and a warning is logged.
+
+`PropertyMessageResources` uses the application `MessageSource` when the engine can do so without creating a cycle; in Boot coexistence mode the bridge owns the application chain and the classic bundle keeps its own source.
+
+## Locale bridge
+
+After Struts selects the session locale (or adopts the request locale), the request processor sets `LocaleContextHolder` to that locale. `spring:message` and other `RequestContext` users therefore follow a language change made through Struts. `DispatcherServlet` restores the previous locale context after the request.
+
+## Multipart modes
+
+`spring.struts1.multipart.mode=classic` (the default) keeps the engine's own multipart parser and the `<controller>` size limits; Boot's multipart auto-configuration is held back by a guard resolver.
+
+`spring.struts1.multipart.mode=spring` removes the guard, registers a servlet multipart config, and lets Boot's `MultipartResolver` parse the request. Spring MVC controllers receive `MultipartFile`; Struts forms receive the adapted classic `FormFile` from `SpringMultipartRequestHandler`. The resolver's limits apply to both paths. Existing applications keep the classic behavior unless they opt in.
 
 ## Custom request processors
 

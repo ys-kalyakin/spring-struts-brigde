@@ -42,6 +42,8 @@ public class Struts1Properties {
 
     private final Mapping mapping = new Mapping();
 
+    private final Multipart multipart = new Multipart();
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -84,6 +86,29 @@ public class Struts1Properties {
 
     public Mapping getMapping() {
         return mapping;
+    }
+
+    public Multipart getMultipart() {
+        return multipart;
+    }
+
+    /** Multipart handling mode: classic (default) or spring. */
+    public static class Multipart {
+
+        /**
+         * <code>classic</code> keeps the engine's own multipart parser and
+         * controller limits; <code>spring</code> uses a Spring
+         * MultipartResolver and adapts its parts to the classic contract.
+         */
+        private String mode = "classic";
+
+        public String getMode() {
+            return mode;
+        }
+
+        public void setMode(String mode) {
+            this.mode = mode;
+        }
     }
 
     /** Front servlet mapping settings. */

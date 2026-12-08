@@ -17,9 +17,10 @@ import org.apache.struts.util.MessageResources;
  * Spring {@link MessageSource} contract. Resolution happens lazily at call
  * time, because the bundles are initialized by the engine after the context
  * has refreshed its message source. Missing keys keep the classic
- * <code>???ru_RU.key???</code> format of the bundle (returnNull=false) and
- * raise {@link NoSuchMessageException} only when the bundle is configured to
- * return null or is not initialized yet.
+ * Spring contract: a missing code without a default raises
+ * {@link NoSuchMessageException}; a supplied default is returned instead.
+ * The classic <code>???ru_RU.key???</code> format stays in
+ * {@link org.apache.struts.util.PropertyMessageResources} for Struts tags.
  */
 public class MessageResourcesMessageSource
     implements MessageSource, ServletContextAware {
@@ -81,16 +82,12 @@ public class MessageResourcesMessageSource
     private String getMessageInternal(String code, Object[] args,
         Locale locale) {
         MessageResources resources = messageResources();
-        if (resources == null) {
+        if (resources == null || !resources.isPresent(locale, code)) {
             throw new NoSuchMessageException(code, locale);
         }
-        String message = (args == null || args.length == 0)
+        return (args == null || args.length == 0)
             ? resources.getMessage(locale, code)
             : resources.getMessage(locale, code, args);
-        if (message == null) {
-            throw new NoSuchMessageException(code, locale);
-        }
-        return message;
     }
 
     private MessageResources messageResources() {

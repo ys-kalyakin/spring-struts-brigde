@@ -16,6 +16,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
+import org.springframework.context.MessageSource;
 
 import org.apache.struts.Globals;
 import org.apache.struts.config.ActionConfig;
@@ -34,8 +35,10 @@ import org.apache.struts.config.StrutsConfigParser;
 import org.apache.struts.config.UnsupportedActionConfigException;
 import org.apache.struts.config.UnsupportedControllerConfigException;
 import org.apache.struts.spring.EnvironmentServletConfig;
+import org.apache.struts.spring.StrutsMessageSource;
 import org.apache.struts.util.MessageResources;
 import org.apache.struts.util.MessageResourcesFactory;
+import org.apache.struts.util.PropertyMessageResources;
 import org.apache.struts.util.RequestUtils;
 
 /**
@@ -783,6 +786,12 @@ public class ActionServlet extends HttpServlet
                 MessageResources resources =
                     factoryObject.createResources(mrc.getParameter());
                 resources.setReturnNull(mrc.getNull());
+                if (resources instanceof PropertyMessageResources property) {
+                    MessageSource source = applicationMessageSource();
+                    if (source != null) {
+                        property.setMessageSource(source);
+                    }
+                }
                 getServletContext().setAttribute(mrc.getKey() + prefix,
                     resources);
                 if (prefix.isEmpty()) {
@@ -794,6 +803,32 @@ public class ActionServlet extends HttpServlet
                         + mrc.getKey() + " (parameter "
                         + mrc.getParameter() + ")", e);
             }
+        }
+    }
+
+    /**
+     * Return the application's Spring MessageSource when it is safe to use
+     * as the backing source of the classic bundle. The Struts bridge itself
+     * is never injected back (that would recurse); in Boot coexistence mode
+     * the bridge owns the application source chain, so the bundle keeps its
+     * own source.
+     */
+    protected MessageSource applicationMessageSource() {
+        if (applicationContext == null) {
+            return null;
+        }
+        try {
+            MessageSource source = applicationContext.getBean(
+                "messageSource", MessageSource.class);
+            if (source instanceof StrutsMessageSource
+                || source instanceof org.apache.struts.spring
+                    .MessageResourcesMessageSource
+                || applicationContext.containsBean("strutsMessageSource")) {
+                return null;
+            }
+            return source;
+        } catch (org.springframework.beans.BeansException e) {
+            return null;
         }
     }
 

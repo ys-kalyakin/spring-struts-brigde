@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -95,13 +94,13 @@ public class Struts1AutoConfiguration {
     }
 
     /**
-     * Registers the front servlet with the classic servlet-mapping
-     * (<code>spring.struts1.mapping.url-pattern</code>, by default
-     * <code>*.do</code>) under the classic name, plus the Boot
-     * <code>/error</code> path: with a non-root mapping the container's error
-     * dispatch would otherwise find no servlet, and unmatched paths would not
-     * yield proper 404 responses. A plain registration (the classic mapping
-     * may be an extension mapping, which
+     * Registers the front servlet for the classic Struts mappings plus the
+     * root mapping. The root mapping makes the same
+     * <code>DispatcherServlet</code> the front door for Spring MVC,
+     * Actuator, Boot static resources and webapp-root resources; the Struts
+     * patterns remain the routing contract inside
+     * {@link org.apache.struts.spring.StrutsHandlerMapping}. A plain
+     * registration (the classic mapping may be an extension mapping, which
      * <code>DispatcherServletRegistrationBean</code> forbids); named after
      * the Boot convention: Boot's own registration backs off when this bean
      * exists.
@@ -113,14 +112,19 @@ public class Struts1AutoConfiguration {
         DispatcherServlet dispatcherServlet) {
         java.util.LinkedHashSet<String> patterns = new java.util.LinkedHashSet<>(
             properties.getMapping().getUrlPattern());
-        patterns.add("/error");
+        patterns.add("/");
         ServletRegistrationBean<DispatcherServlet> registration =
             new ServletRegistrationBean<>(dispatcherServlet,
                 patterns.toArray(new String[0]));
         registration.setName(properties.getServletName());
         registration.setLoadOnStartup(2);
+        if ("spring".equalsIgnoreCase(
+            properties.getMultipart().getMode())) {
+            registration.setMultipartConfig(
+                new jakarta.servlet.MultipartConfigElement(""));
+        }
         log.info("Struts front servlet '{}' serves {}", registration
-            .getServletName(), properties.getMapping().getUrlPattern());
+            .getServletName(), patterns);
         return registration;
     }
 
@@ -139,17 +143,6 @@ public class Struts1AutoConfiguration {
             new ServletRegistrationBean<>(actionServlet);
         registration.setEnabled(false);
         return registration;
-    }
-
-    /**
-     * Container default servlet for the embedded runtime (classic webapp
-     * resources live in the webapp root); skipped when the container
-     * provides one. Active only when Tomcat classes are on the classpath.
-     */
-    @Bean
-    @ConditionalOnClass(name = "org.apache.catalina.servlets.DefaultServlet")
-    public DefaultServletInitializer defaultServletInitializer() {
-        return new DefaultServletInitializer();
     }
 
     /**
@@ -218,6 +211,8 @@ public class Struts1AutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(name =
         DispatcherServlet.MULTIPART_RESOLVER_BEAN_NAME)
+    @ConditionalOnProperty(name = "spring.struts1.multipart.mode",
+        havingValue = "classic", matchIfMissing = true)
     public MultipartResolver multipartResolver() {
         return new StrutsMultipartGuard();
     }

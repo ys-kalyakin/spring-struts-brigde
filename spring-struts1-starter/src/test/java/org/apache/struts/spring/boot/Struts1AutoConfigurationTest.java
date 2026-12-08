@@ -108,7 +108,7 @@ class Struts1AutoConfigurationTest {
                 "dispatcherServletRegistration",
                 ServletRegistrationBean.class);
             assertThat(registration.getServletName()).isEqualTo("action");
-            assertThat(registration.getUrlMappings()).containsExactly("*.do", "/error");
+            assertThat(registration.getUrlMappings()).containsExactly("*.do", "/");
             assertThat(context.getBeansOfType(ServletRegistrationBean.class)
                 .values().stream()
                 .filter(servlet -> servlet.getUrlMappings().contains("*.do"))
@@ -143,9 +143,45 @@ class Struts1AutoConfigurationTest {
                     "dispatcherServletRegistration",
                     ServletRegistrationBean.class);
                 assertThat(registration.getUrlMappings())
-                    .containsExactly("/action/*", "/error");
+                    .containsExactly("/action/*", "/");
                 assertThat(context.getBean(StrutsHandlerMapping.class)
                     .getServletMapping()).isEqualTo("/action/*");
+            });
+    }
+
+    @Test
+    void relaxedListSynchronizesRegistrationAndHandlerMapping() {
+        runner.withPropertyValues(
+                "spring.struts1.mapping.urlPattern=*.act,/action/*")
+            .run(context -> {
+                ServletRegistrationBean<?> registration = context.getBean(
+                    "dispatcherServletRegistration",
+                    ServletRegistrationBean.class);
+                assertThat(registration.getUrlMappings())
+                    .containsExactly("*.act", "/action/*", "/");
+                assertThat(context.getBean(StrutsHandlerMapping.class)
+                    .getServletMappings())
+                    .containsExactly("*.act", "/action/*");
+                assertThat(context.getBean(StrutsHandlerMapping.class)
+                    .getServletMapping()).isEqualTo("*.act");
+            });
+    }
+
+    @Test
+    void classicMultipartModeKeepsTheGuard() {
+        runner.run(context -> {
+            assertThat(context).hasBean("multipartResolver");
+            assertThat(context.getBean("multipartResolver"))
+                .isInstanceOf(Struts1AutoConfiguration.StrutsMultipartGuard.class);
+        });
+    }
+
+    @Test
+    void springMultipartModeDisablesTheClassicGuard() {
+        runner.withPropertyValues("spring.struts1.multipart.mode=spring")
+            .run(context -> {
+                assertThat(context).hasNotFailed();
+                assertThat(context).doesNotHaveBean("multipartResolver");
             });
     }
 

@@ -10,6 +10,8 @@
                    type="org.apache.struts.action.DynaActionForm">
             <form-property name="name" type="java.lang.String"/>
         </form-bean>
+        <form-bean name="uploadForm"
+                   type="org.apache.struts.spring.boot.UploadForm"/>
     </form-beans>
 
     <action-mappings>
@@ -19,8 +21,14 @@
                 scope="request">
             <forward name="success" path="/WEB-INF/jsp/welcome.jsp"/>
         </action>
+
+        <action path="/upload"
+                type="org.apache.struts.spring.boot.UploadAction"
+                name="uploadForm"
+                scope="request"/>
     </action-mappings>
 
     <message-resources parameter="test-messages"/>
+    <message-resources key="alternate" parameter="alternate-messages"/>
 
 </struts-config>

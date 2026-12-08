@@ -116,6 +116,127 @@ class StarterBootServerTest {
     }
 
     @Test
+    void rootMappingKeepsSpringMvcStaticAndJspReachable() throws Exception {
+        try (ConfigurableApplicationContext context = new SpringApplication(
+                App.class).run("--server.port=0",
+                "--spring.struts1.config=classpath:struts-config.xml")) {
+            String base = baseUrl(context);
+
+            HttpResponse<String> action = get(base + "/welcome.do");
+            assertEquals(200, action.statusCode(), action.body());
+
+            HttpResponse<String> api = get(base + "/api/ping");
+            assertEquals(200, api.statusCode(), api.body());
+            assertEquals("pong", api.body());
+
+            HttpResponse<String> css = get(base + "/app.css");
+            assertEquals(200, css.statusCode(), css.body());
+            assertTrue(css.body().contains("color"));
+
+            HttpResponse<String> jsp = get(base + "/pages/test.jsp");
+            assertEquals(200, jsp.statusCode(), jsp.body());
+            assertTrue(jsp.body().contains("root mapping"));
+        }
+    }
+
+    @Test
+    void applicationAndStrutsMessageSourcesCoexist() throws Exception {
+        try (ConfigurableApplicationContext context = new SpringApplication(
+                App.class).run("--server.port=0",
+                "--spring.struts1.config=classpath:struts-config.xml")) {
+            org.springframework.context.MessageSource source =
+                context.getBean("messageSource",
+                    org.springframework.context.MessageSource.class);
+
+            assertTrue(source
+                    instanceof org.springframework.context.support
+                        .AbstractMessageSource,
+                "Boot message source is expected");
+            org.springframework.context.support.AbstractMessageSource
+                abstractSource =
+                    (org.springframework.context.support.AbstractMessageSource)
+                        source;
+            assertTrue(abstractSource.getParentMessageSource() != null,
+                "The Struts bundle must be attached as the parent");
+            assertTrue(context.getBean(
+                    org.apache.struts.action.ActionServlet.class)
+                    .getServletContext()
+                    .getAttribute(org.apache.struts.Globals.MESSAGES_KEY)
+                    != null,
+                "The Struts bundle must be initialized in the servlet context");
+            assertEquals("Welcome from the starter test bundle",
+                context.getBean("strutsMessageSource",
+                    org.springframework.context.MessageSource.class)
+                    .getMessage("welcome.heading", null,
+                        java.util.Locale.ENGLISH));
+
+            assertEquals("Hello from the application bundle",
+                source.getMessage("app.greeting", null,
+                    java.util.Locale.ENGLISH));
+            assertEquals("Welcome from the starter test bundle",
+                source.getMessage("welcome.heading", null,
+                    java.util.Locale.ENGLISH));
+            assertEquals("Alternate bundle",
+                context.getBean("alternate",
+                    org.springframework.context.MessageSource.class)
+                    .getMessage("alternate.heading", null,
+                        java.util.Locale.ENGLISH));
+        }
+    }
+
+    @Test
+    void strutsRequestLocaleReachesSpringMessage() throws Exception {
+        try (ConfigurableApplicationContext context = new SpringApplication(
+                App.class).run("--server.port=0",
+                "--spring.struts1.config=classpath:struts-config.xml")) {
+            HttpResponse<String> response = client.send(
+                HttpRequest.newBuilder(URI.create(
+                        baseUrl(context) + "/welcome.do"))
+                    .header("Accept-Language", "de")
+                    .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+
+            assertEquals(200, response.statusCode(), response.body());
+            assertTrue(response.body().contains(
+                    "spring-message=Hallo aus dem Anwendungsbundle"),
+                "spring:message must follow the Struts request locale: "
+                    + response.body());
+        }
+    }
+
+    @Test
+    void springMultipartModeServesMvcAndClassicUploads() throws Exception {
+        try (ConfigurableApplicationContext context = new SpringApplication(
+                App.class).run("--server.port=0",
+                "--spring.struts1.config=classpath:struts-config.xml",
+                "--spring.struts1.multipart.mode=spring")) {
+            String base = baseUrl(context);
+
+            HttpResponse<String> api = postMultipart(base + "/api/upload");
+            assertEquals(200, api.statusCode(), api.body());
+            assertEquals("api:test.txt", api.body());
+
+            HttpResponse<String> struts =
+                postMultipart(base + "/upload.do");
+            assertEquals(200, struts.statusCode(), struts.body());
+            assertEquals("struts:test.txt", struts.body());
+        }
+    }
+
+    @Test
+    void actuatorHealthIsReachableUnderRootMapping() throws Exception {
+        try (ConfigurableApplicationContext context = new SpringApplication(
+                App.class).run("--server.port=0",
+                "--spring.struts1.config=classpath:struts-config.xml")) {
+            HttpResponse<String> health =
+                get(baseUrl(context) + "/actuator/health");
+            assertEquals(200, health.statusCode(), health.body());
+            assertTrue(health.body().contains("\"status\":\"UP\""),
+                health.body());
+        }
+    }
+
+    @Test
     void warnsOnceForMissingAction(CapturedOutput output) throws Exception {
         try (ConfigurableApplicationContext context = new SpringApplication(
                 App.class).run("--server.port=0",
@@ -150,6 +271,10 @@ class StarterBootServerTest {
                 "The message bundle must be reachable from the JSP");
             assertTrue(response.body().contains("form-name=SpringBoot"),
                 "The request parameter must be populated into the form");
+            assertTrue(response.body().contains(
+                    "spring-message=Hello from the application bundle"),
+                "spring:message must resolve the application bundle: "
+                    + response.body());
 
             HttpResponse<String> unknown = get(base + "/unknown.do");
             assertEquals(404, unknown.statusCode(),
@@ -285,5 +410,21 @@ class StarterBootServerTest {
         return client.send(
             HttpRequest.newBuilder(URI.create(url)).GET().build(),
             HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> postMultipart(String url) throws Exception {
+        String boundary = "----spring-struts-test";
+        String body = "--" + boundary + "\r\n"
+            + "Content-Disposition: form-data; name=\"file\";"
+            + " filename=\"test.txt\"\r\n"
+            + "Content-Type: text/plain\r\n\r\n"
+            + "hello\r\n"
+            + "--" + boundary + "--\r\n";
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+            .header("Content-Type",
+                "multipart/form-data; boundary=" + boundary)
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 }

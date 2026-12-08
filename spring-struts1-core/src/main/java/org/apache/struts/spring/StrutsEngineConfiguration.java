@@ -42,13 +42,24 @@ public class StrutsEngineConfiguration {
     public StrutsHandlerMapping strutsHandlerMapping(
         ActionServlet actionServlet, Environment environment) {
         StrutsHandlerMapping mapping = new StrutsHandlerMapping(actionServlet);
+        // Manual imports do not necessarily have Boot's Binder; accept the
+        // canonical and relaxed spellings and a comma-separated list.
         String patterns = environment.getProperty(
             "spring.struts1.mapping.url-pattern");
+        if (patterns == null) {
+            patterns = environment.getProperty(
+                "spring.struts1.mapping.urlPattern");
+        }
         if (patterns != null) {
-            int comma = patterns.indexOf(',');
-            String first = (comma >= 0)
-                ? patterns.substring(0, comma) : patterns;
-            mapping.setServletMapping(first.trim());
+            java.util.List<String> parsed = java.util.Arrays.stream(
+                    patterns.split("\\s*,\\s*"))
+                .filter(pattern -> !pattern.isEmpty())
+                .toList();
+            if (parsed.isEmpty()) {
+                throw new IllegalArgumentException(
+                    "Unsupported servlet mapping: " + patterns);
+            }
+            mapping.setServletMappings(parsed);
         }
         return mapping;
     }

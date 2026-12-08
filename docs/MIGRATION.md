@@ -79,6 +79,7 @@ The classic init-param contract is read from Spring properties
 | `spring.struts1.validating` | `true` | init-param `validating` |
 | `spring.struts1.request-processor` | — | default request processor for modules without an explicit `processorClass` |
 | `spring.struts1.mapping.url-pattern` | `*.do` | `servlet-mapping` (list: `*.do`, `/action/*`) |
+| `spring.struts1.multipart.mode` | `classic` | — (`classic` keeps the engine parser; `spring` uses a Spring resolver) |
 | `spring.struts1.servlet-name` | `action` | `<servlet-name>` |
 | `spring.struts1.enabled` | `true` | — (disables the starter entirely) |
 
@@ -92,7 +93,10 @@ are set with properties suffixed by the module prefix, for example
 The mapping property is also read by a manual
 `@Import(StrutsEngineConfiguration.class)`, so the starter and a classic
 manual import route with the same pattern; the first pattern in the list is
-used.
+used. The starter binds the property with Spring Boot's `Binder`, so relaxed
+names (`urlPattern`) and YAML-list forms work; it registers the servlet for
+every configured pattern plus `/`, and the handler mapping accepts all of
+them. The first pattern is used for generated Struts URLs.
 
 `spring.struts1.request-processor` sets a default request processor for
 modules that leave `processorClass` at the classic default or empty. A module
@@ -148,16 +152,18 @@ classic actions were shared between requests.
 - **JSPs inside a jar are not supported.** The container compiles JSPs only
   from the webapp directory/WAR: JSP pages must remain in
   `src/main/webapp` (or in the WAR), not in jar libraries.
-- **Static resources.** In the embedded container the classic container
-  default servlet is not registered automatically; the starter registers it
-  itself (`DefaultServletInitializer`, Tomcat 11). Nothing to do — the
-  `*.do` mapping does not conflict with static content.
-- **404 errors.** The starter adds the `/error` path to the front servlet
-  mapping so that unclassified requests return an honest 404 through the
-  Boot error mechanism, not a 405.
-- **Multipart/upload.** The engine parses multipart itself (the `FormFile`
-  contract); the starter keeps the Boot multipart auto-configuration
-  switched off — uploads work as in the classic.
+- **Static resources and Spring MVC.** The front `DispatcherServlet` is
+  mapped to the Struts patterns plus `/`, so Spring MVC controllers,
+  Actuator, classpath static resources and webapp-root resources stay
+  reachable. The JSP servlet keeps `*.jsp`. No separate default-servlet
+  registration is created in the embedded runtime.
+- **404 errors.** With the root mapping, unclassified paths flow through
+  Boot's normal error handling instead of a dedicated `/error` servlet
+  mapping.
+- **Multipart/upload.** The classic mode (default) keeps the engine parser
+  and `<controller>` limits. Set `spring.struts1.multipart.mode=spring` to
+  use a Spring `MultipartResolver` for both `MultipartFile` controllers and
+  classic `FormFile` actions; the resolver's limits then apply to both.
 - **RequestContextFilter.** The starter registers it as a Boot filter — the
   request context is available to direct JSP requests too, not only to
   forwards.
@@ -165,6 +171,19 @@ classic actions were shared between requests.
   scopes: Maven's "nearest" dependency marker shades the transitive one, and
   Tomcat may drop out of the assembled WAR. Let Tomcat come from
   `spring-boot-starter-tomcat`.
+
+## Message sources and locale
+
+`MessageResourcesMessageSource` now obeys the Spring contract: missing codes
+throw `NoSuchMessageException` unless a default is supplied. Boot's
+application `messageSource` stays primary and receives the Struts bundle as
+its parent, so `spring:message` resolves both `messages.properties` keys and
+Struts keys; named bundles are available under their keys when free. The
+classic `???locale.key???` text remains in the Struts tags.
+
+The request processor sets `LocaleContextHolder` to the Struts session or
+request locale, so `spring:message` follows a language change made through
+Struts. The servlet restores the previous context after the request.
 
 ## Form beans must not be singletons
 

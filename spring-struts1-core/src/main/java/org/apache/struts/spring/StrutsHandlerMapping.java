@@ -1,5 +1,7 @@
 package org.apache.struts.spring;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import jakarta.servlet.ServletException;
@@ -38,15 +40,16 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
     private static final Logger log =
         LoggerFactory.getLogger(StrutsHandlerMapping.class);
 
-    /** The servlet mapping that selects Struts actions (classic format). */
+    /** The first servlet mapping, used for URL generation. */
     private String servletMapping = "*.do";
+
+    /** All servlet mappings that select Struts actions, in priority order. */
+    private List<String> servletMappings = new ArrayList<>(List.of("*.do"));
 
     private final ActionServlet actionServlet;
 
-    /** Parsed mapping kind and value. */
-    private String extension;
-
-    private String prefix;
+    /** Parsed mapping kinds and values, in priority order. */
+    private final List<MappingPattern> mappingPatterns = new ArrayList<>();
 
     /** Interceptors held by the Spring MVC handler mapping, resolved lazily. */
     private volatile HandlerInterceptor[] mvcInterceptors;
@@ -77,7 +80,30 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
      */
     public void setServletMapping(String servletMapping) {
         this.servletMapping = servletMapping;
-        parseServletMapping();
+        this.servletMappings = new ArrayList<>();
+        this.servletMappings.add(servletMapping);
+        parseServletMappings();
+    }
+
+    /**
+     * Configure all servlet mappings that route action requests. The first
+     * entry is kept for URL generation; every entry is tried in order.
+     */
+    public void setServletMappings(List<String> servletMappings) {
+        if (servletMappings == null || servletMappings.isEmpty()) {
+            setServletMapping("*.do");
+            return;
+        }
+        this.servletMappings = new ArrayList<>(servletMappings);
+        this.servletMapping = servletMappings.get(0);
+        parseServletMappings();
+    }
+
+    /**
+     * Return all configured servlet mappings in priority order.
+     */
+    public List<String> getServletMappings() {
+        return List.copyOf(servletMappings);
     }
 
     /**
@@ -88,35 +114,32 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
         setServletMapping("*" + extension);
     }
 
-    private void parseServletMapping() {
-        extension = null;
-        prefix = null;
-        if (servletMapping == null) {
+    private void parseServletMappings() {
+        mappingPatterns.clear();
+        if (servletMappings == null || servletMappings.isEmpty()) {
             log.warn("Struts servlet mapping is null; action requests will "
                 + "not be routed");
             return;
         }
-        if (servletMapping.startsWith("*")) {
-            extension = servletMapping.substring(1);
-        } else if (servletMapping.endsWith("/*")) {
-            prefix = servletMapping.substring(0,
-                servletMapping.length() - 2);
-        } else {
-            throw new IllegalArgumentException(
-                "Unsupported servlet mapping: " + servletMapping
-                    + " (use *.ext or /prefix/*)");
+        for (String mapping : servletMappings) {
+            if (mapping == null) {
+                log.warn("Struts servlet mapping is null; action requests "
+                    + "will not be routed");
+                continue;
+            }
+            mappingPatterns.add(MappingPattern.parse(mapping));
         }
     }
 
     @Override
     protected void initApplicationContext() {
         super.initApplicationContext();
-        // Expose the mapping for URL construction in the tag libraries
+        // Expose the first mapping for URL construction in the tag libraries
         getServletContext().setAttribute(Globals.SERVLET_KEY, servletMapping);
-        parseServletMapping();
+        parseServletMappings();
         if (servletMapping != null) {
-            log.info("Struts handler mapping registered for servlet mapping "
-                + "'{}'", servletMapping);
+            log.info("Struts handler mapping registered for servlet mappings "
+                + "{}", servletMappings);
         }
     }
 
@@ -147,15 +170,21 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
      */
     private HandlerInterceptor[] mvcInterceptors() {
         if (!mvcInterceptorsResolved) {
-            RequestMappingHandlerMapping mvcMapping =
-                obtainApplicationContext().getBeanProvider(
-                    RequestMappingHandlerMapping.class).getIfUnique();
-            mvcInterceptors = (mvcMapping != null)
-                ? mvcMapping.getAdaptedInterceptors() : null;
+            java.util.List<HandlerInterceptor> collected = new ArrayList<>();
+            for (RequestMappingHandlerMapping mvcMapping
+                : obtainApplicationContext().getBeansOfType(
+                    RequestMappingHandlerMapping.class).values()) {
+                for (HandlerInterceptor interceptor
+                    : mvcMapping.getAdaptedInterceptors()) {
+                    if (!collected.contains(interceptor)) {
+                        collected.add(interceptor);
+                    }
+                }
+            }
+            mvcInterceptors = collected.toArray(new HandlerInterceptor[0]);
             mvcInterceptorsResolved = true;
         }
-        return (mvcInterceptors != null)
-            ? mvcInterceptors : new HandlerInterceptor[0];
+        return mvcInterceptors;
     }
 
     @Override
@@ -222,30 +251,79 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
     }
 
     /**
-     * Strip the servlet mapping (extension or path prefix) from the request
-     * path, returning the action path, or null when the path does not match
-     * the mapping.
+     * Strip the first matching servlet mapping (extension or path prefix)
+     * from the request path, returning the action path, or null when no
+     * mapping matches.
      */
     private String stripMapping(String path) {
-        if (extension != null) {
-            if (!path.endsWith(extension)) {
-                return null;
+        for (MappingPattern pattern : mappingPatterns) {
+            String stripped = pattern.strip(path);
+            if (stripped != null) {
+                return stripped;
             }
-            return path.substring(0, path.length() - extension.length());
         }
-        if (prefix != null) {
-            if (!path.startsWith(prefix)) {
-                return null;
-            }
-            String stripped = path.substring(prefix.length());
-            // An optional extension may still be present (e.g. /action/X.do)
-            int slash = stripped.lastIndexOf('/');
-            int dot = stripped.lastIndexOf('.');
-            if ((dot > slash) && (dot >= 0)) {
-                stripped = stripped.substring(0, dot);
-            }
-            return stripped;
+        return null;
+    }
+
+    /** A parsed classic servlet mapping. */
+    private static final class MappingPattern {
+
+        private final String mapping;
+
+        private final String extension;
+
+        private final String prefix;
+
+        private MappingPattern(String mapping, String extension, String prefix) {
+            this.mapping = mapping;
+            this.extension = extension;
+            this.prefix = prefix;
         }
-        return path;
+
+        static MappingPattern parse(String mapping) {
+            if (mapping == null) {
+                throw new IllegalArgumentException(
+                    "Unsupported servlet mapping: null");
+            }
+            if (mapping.startsWith("*")) {
+                return new MappingPattern(mapping, mapping.substring(1),
+                    null);
+            }
+            if (mapping.endsWith("/*")) {
+                return new MappingPattern(mapping, null,
+                    mapping.substring(0, mapping.length() - 2));
+            }
+            throw new IllegalArgumentException(
+                "Unsupported servlet mapping: " + mapping
+                    + " (use *.ext or /prefix/*)");
+        }
+
+        String strip(String path) {
+            if (extension != null) {
+                if (!path.endsWith(extension)) {
+                    return null;
+                }
+                return path.substring(0, path.length() - extension.length());
+            }
+            if (prefix != null) {
+                if (!path.startsWith(prefix)) {
+                    return null;
+                }
+                String stripped = path.substring(prefix.length());
+                // An optional extension may still be present (e.g. /action/X.do)
+                int slash = stripped.lastIndexOf('/');
+                int dot = stripped.lastIndexOf('.');
+                if ((dot > slash) && (dot >= 0)) {
+                    stripped = stripped.substring(0, dot);
+                }
+                return stripped;
+            }
+            return path;
+        }
+
+        @Override
+        public String toString() {
+            return mapping;
+        }
     }
 }

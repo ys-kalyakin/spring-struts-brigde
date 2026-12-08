@@ -83,8 +83,8 @@ class StrutsHandlerMappingTest {
         assertEquals(Ordered.LOWEST_PRECEDENCE, mapping.getOrder());
     }
 
-    private StrutsHandlerMapping mappingWith(ModuleConfig module)
-        throws Exception {
+    private StrutsHandlerMapping mappingWith(ModuleConfig module,
+        String... patterns) throws Exception {
         GenericWebApplicationContext context =
             new GenericWebApplicationContext();
         MockServletContext servletContext = new MockServletContext();
@@ -97,7 +97,7 @@ class StrutsHandlerMappingTest {
             new StrutsHandlerMapping(new ActionServlet());
         mapping.setApplicationContext(context);
         mapping.setServletContext(servletContext);
-        mapping.setServletMapping("*.do");
+        mapping.setServletMappings(java.util.List.of(patterns));
         mapping.initApplicationContext();
         return mapping;
     }
@@ -127,5 +127,56 @@ class StrutsHandlerMappingTest {
         request.setServletPath("/anything.do");
 
         assertNull(mapping.getHandlerInternal(request));
+    }
+
+    @Test
+    void allConfiguredPatternsRouteToActions() throws Exception {
+        ModuleConfig module = ModuleConfigFactory.createFactory()
+            .createModuleConfig("");
+        ActionMapping action = new ActionMapping();
+        action.setPath("/Welcome");
+        module.addActionConfig(action);
+        StrutsHandlerMapping mapping = mappingWith(module, "*.do",
+            "/action/*");
+
+        MockHttpServletRequest extension = new MockHttpServletRequest();
+        extension.setServletPath("/Welcome.do");
+        assertSame(action, mapping.getHandlerInternal(extension));
+
+        MockHttpServletRequest pathMapped = new MockHttpServletRequest();
+        pathMapped.setServletPath("/action/Welcome");
+        assertSame(action, mapping.getHandlerInternal(pathMapped));
+
+        MockHttpServletRequest nonStruts = new MockHttpServletRequest();
+        nonStruts.setServletPath("/api/ping");
+        assertNull(mapping.getHandlerInternal(nonStruts));
+    }
+
+    @Test
+    void modulePrefixedPatternRoutesToModuleAction() throws Exception {
+        ModuleConfig module = ModuleConfigFactory.createFactory()
+            .createModuleConfig("/admin");
+        ActionMapping action = new ActionMapping();
+        action.setPath("/Welcome");
+        module.addActionConfig(action);
+
+        GenericWebApplicationContext context =
+            new GenericWebApplicationContext();
+        MockServletContext servletContext = new MockServletContext();
+        context.setServletContext(servletContext);
+        servletContext.setAttribute(Globals.MODULE_KEY + "/admin", module);
+        servletContext.setAttribute(Globals.MODULE_PREFIXES_KEY,
+            new String[] {"/admin"});
+        context.refresh();
+        StrutsHandlerMapping mapping =
+            new StrutsHandlerMapping(new ActionServlet());
+        mapping.setApplicationContext(context);
+        mapping.setServletContext(servletContext);
+        mapping.setServletMappings(java.util.List.of("*.do"));
+        mapping.initApplicationContext();
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServletPath("/admin/Welcome.do");
+        assertSame(action, mapping.getHandlerInternal(request));
     }
 }

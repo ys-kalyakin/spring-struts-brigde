@@ -328,6 +328,8 @@ public class StrutsEngineRegistrar
     private void registerMessageSources(BeanDefinitionRegistry registry,
         ConfigurableListableBeanFactory beanFactory, ModuleConfig module) {
         String prefix = module.getPrefix();
+        boolean bootContext =
+            registry.containsBeanDefinition("strutsBootConfigurer");
         for (MessageResourcesConfig resourcesConfig
             : module.findMessageResourcesConfigs()) {
             String key = resourcesConfig.getKey();
@@ -336,12 +338,38 @@ public class StrutsEngineRegistrar
                 registry.registerBeanDefinition(beanName,
                     messageSourceDefinition(key, prefix));
             }
-            if (prefix.isEmpty() && Globals.MESSAGES_KEY.equals(key)
-                && !registry.containsBeanDefinition("messageSource")
-                && !beanFactory.containsSingleton("messageSource")) {
-                registry.registerBeanDefinition("messageSource",
-                    messageSourceDefinition(key, prefix));
+            registerAlias(registry, beanFactory, key, beanName);
+
+            if (prefix.isEmpty() && Globals.MESSAGES_KEY.equals(key)) {
+                if (!registry.containsBeanDefinition("strutsMessageSource")) {
+                    registry.registerBeanDefinition("strutsMessageSource",
+                        messageSourceDefinition(key, prefix));
+                }
+                // In a Boot context the application MessageSource is
+                // primary; StrutsBootConfigurer attaches this source as its
+                // parent. Outside Boot the Struts source is the primary one.
+                if (!bootContext
+                    && !registry.containsBeanDefinition("messageSource")
+                    && !beanFactory.containsSingleton("messageSource")) {
+                    registry.registerBeanDefinition("messageSource",
+                        messageSourceDefinition(key, prefix));
+                }
             }
+        }
+    }
+
+    private void registerAlias(BeanDefinitionRegistry registry,
+        ConfigurableListableBeanFactory beanFactory, String alias,
+        String beanName) {
+        if (alias == null || alias.isEmpty() || alias.equals(beanName)
+            || beanFactory.containsBean(alias)
+            || registry.containsBeanDefinition(alias)) {
+            return;
+        }
+        try {
+            registry.registerAlias(beanName, alias);
+        } catch (IllegalStateException e) {
+            log.debug("MessageSource alias '{}' is already in use", alias);
         }
     }
 

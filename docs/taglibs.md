@@ -18,6 +18,14 @@ A classic JSP declaration keeps working as is:
 <%@ taglib uri="http://struts.apache.org/tags-logic" prefix="logic" %>
 ```
 
+## Spring tags and locale
+
+The Spring tag library (`spring:message`, `spring:theme`, ...) can be used in
+the same JSP. The application `MessageSource` stays primary, the Struts bundle
+is attached as its parent, and the engine sets `LocaleContextHolder` to the
+locale selected through Struts. A language change made by a Struts action is
+therefore visible to `spring:message` on the next render.
+
 ## Validation
 
 `spring-struts1-taglib` also bundles [commons-validator](https://commons.apache.org/proper/commons-validator/) with the classic `ValidatorPlugIn`: the `<plug-in className="org.apache.struts.validator.ValidatorPlugIn">` declaration in `struts-config.xml`, the validation resources, and the validator tags behave as in the classic stack.

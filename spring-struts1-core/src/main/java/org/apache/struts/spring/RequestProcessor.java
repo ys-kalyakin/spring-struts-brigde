@@ -1,6 +1,7 @@
 package org.apache.struts.spring;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +14,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.web.context.ServletContextAware;
 
 import org.apache.struts.Globals;
@@ -334,9 +336,16 @@ public class RequestProcessor implements ServletContextAware {
             return;
         }
         HttpSession session = request.getSession();
-        if (session.getAttribute(Globals.LOCALE_KEY) == null
-            && request.getLocale() != null) {
-            session.setAttribute(Globals.LOCALE_KEY, request.getLocale());
+        Locale locale = (Locale) session.getAttribute(Globals.LOCALE_KEY);
+        if (locale == null && request.getLocale() != null) {
+            locale = request.getLocale();
+            session.setAttribute(Globals.LOCALE_KEY, locale);
+        }
+        if (locale != null) {
+            // Make spring:message and other RequestContext users follow the
+            // locale selected through Struts. DispatcherServlet restores the
+            // previous context after the request.
+            LocaleContextHolder.setLocale(locale);
         }
     }
 

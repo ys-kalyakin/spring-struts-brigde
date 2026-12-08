@@ -53,15 +53,17 @@ class MessageResourcesMessageSourceTest {
     }
 
     @Test
-    void missingKeyKeepsStrutsFormat() {
-        assertEquals("???ru_RU.no.such.key???", source.getMessage(
-            "no.such.key", null, new Locale("ru", "RU")));
+    void missingKeyThrowsWithoutDefault() {
+        assertThrows(
+            org.springframework.context.NoSuchMessageException.class,
+            () -> source.getMessage("no.such.key", null,
+                new Locale("ru", "RU")));
     }
 
     @Test
-    void classicFormatWinsOverDefaultMessage() {
-        assertEquals("???en.no.such.key???", source.getMessage("no.such.key",
-            null, "fallback", Locale.ENGLISH));
+    void missingKeyReturnsDefaultMessage() {
+        assertEquals("fallback", source.getMessage("no.such.key", null,
+            "fallback", Locale.ENGLISH));
     }
 
     @Test
