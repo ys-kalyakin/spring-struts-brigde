@@ -22,6 +22,7 @@ import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.context.MessageSource;
+import org.springframework.web.context.support.WebApplicationContextUtils;
 
 import org.apache.struts.Globals;
 import org.apache.struts.config.ActionConfig;
@@ -101,8 +102,11 @@ public class ActionServlet extends HttpServlet
     /** The servlet name from the deployment descriptor. */
     protected String servletName;
 
-    /** The first servlet mapping used by classic request processing. */
+    /** The first servlet mapping used by classic URL construction. */
     protected String servletMapping = "*.do";
+
+    /** All servlet mappings used by classic request processing. */
+    protected List<String> servletMappings = new ArrayList<>();
 
     /** Per-module processor cache shared with the Spring MVC adapter. */
     protected RequestProcessorRegistry requestProcessorRegistry;
@@ -210,14 +214,19 @@ public class ActionServlet extends HttpServlet
      */
     protected void initServlet() throws ServletException {
         servletName = getServletName();
+        servletMappings.clear();
         ServletRegistration registration = getServletContext()
             .getServletRegistration(servletName);
         if (registration != null) {
             for (String mapping : registration.getMappings()) {
                 addServletMapping(servletName, mapping);
-                break;
             }
         }
+        if (servletMappings.isEmpty()) {
+            servletMappings.add("*.do");
+        }
+        servletMapping = servletMappings.get(0);
+        getServletContext().setAttribute(Globals.SERVLET_KEY, servletMapping);
     }
 
     /**
@@ -227,8 +236,12 @@ public class ActionServlet extends HttpServlet
         if (servletName == null || urlPattern == null) {
             return;
         }
-        if (servletName.equals(this.servletName)) {
-            this.servletMapping = urlPattern;
+        if (servletName.equals(this.servletName)
+            && !servletMappings.contains(urlPattern)) {
+            servletMappings.add(urlPattern);
+            if (servletMapping == null) {
+                servletMapping = urlPattern;
+            }
         }
     }
 
@@ -1090,45 +1103,53 @@ public class ActionServlet extends HttpServlet
         if (request.getPathInfo() != null) {
             path = ((path == null) ? "" : path) + request.getPathInfo();
         }
-        String actionPath = stripServletMapping(path);
-        if (actionPath == null) {
+        List<String> mappings = servletMappings.isEmpty()
+            ? List.of(servletMapping) : servletMappings;
+        for (String mapping : mappings) {
+            String actionPath = stripServletMapping(path, mapping);
+            if (actionPath == null) {
+                continue;
+            }
+            String prefix = config.getPrefix();
+            if (prefix != null && prefix.length() > 1
+                && actionPath.startsWith(prefix)) {
+                actionPath = actionPath.substring(prefix.length());
+            }
+            ActionConfig action = config.findActionConfig(actionPath);
+            if (action != null) {
+                if (!(action instanceof ActionMapping actionMapping)) {
+                    throw new ServletException("ActionConfig of path "
+                        + actionPath + " is not an ActionMapping");
+                }
+                return actionMapping;
+            }
+        }
+        ActionConfig unknown = ModuleUtils.findUnknownAction(config);
+        if (unknown == null) {
             return null;
         }
-        String prefix = config.getPrefix();
-        if (prefix != null && prefix.length() > 1
-            && actionPath.startsWith(prefix)) {
-            actionPath = actionPath.substring(prefix.length());
-        }
-        ActionConfig action = config.findActionConfig(actionPath);
-        if (action == null) {
-            action = ModuleUtils.findUnknownAction(config);
-        }
-        if (action == null) {
-            return null;
-        }
-        if (!(action instanceof ActionMapping mapping)) {
-            throw new ServletException("ActionConfig of path " + actionPath
-                + " is not an ActionMapping");
+        if (!(unknown instanceof ActionMapping mapping)) {
+            throw new ServletException("Unknown ActionConfig is not an "
+                + "ActionMapping");
         }
         return mapping;
     }
 
-    private String stripServletMapping(String path) {
-        if (path == null || servletMapping == null) {
+    private String stripServletMapping(String path, String mapping) {
+        if (path == null || mapping == null) {
             return null;
         }
-        if (servletMapping.startsWith("*.")) {
-            String suffix = servletMapping.substring(1);
+        if (mapping.startsWith("*.")) {
+            String suffix = mapping.substring(1);
             return path.endsWith(suffix)
                 ? path.substring(0, path.length() - suffix.length()) : null;
         }
-        if (servletMapping.endsWith("/*")) {
-            String prefix = servletMapping.substring(0,
-                servletMapping.length() - 2);
+        if (mapping.endsWith("/*")) {
+            String prefix = mapping.substring(0, mapping.length() - 2);
             return path.startsWith(prefix)
                 ? path.substring(prefix.length()) : null;
         }
-        return path.equals(servletMapping) ? "" : null;
+        return path.equals(mapping) ? "" : null;
     }
 
     @Override
@@ -1172,8 +1193,17 @@ public class ActionServlet extends HttpServlet
     private RequestProcessorRegistry requestProcessorRegistry() {
         if (requestProcessorRegistry == null) {
             StrutsInstanceResolver resolver = new StrutsInstanceResolver();
-            if (applicationContext != null) {
-                resolver.setApplicationContext(applicationContext);
+            ApplicationContext context = applicationContext;
+            if (context == null) {
+                try {
+                    context = WebApplicationContextUtils
+                        .getWebApplicationContext(getServletContext());
+                } catch (IllegalStateException e) {
+                    context = null;
+                }
+            }
+            if (context != null) {
+                resolver.setApplicationContext(context);
             }
             requestProcessorRegistry = new RequestProcessorRegistry(null,
                 this, resolver);

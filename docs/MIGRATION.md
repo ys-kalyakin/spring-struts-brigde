@@ -263,14 +263,15 @@ servlet directly:
 The servlet processes `doGet`/`doPost` through the same populate, validate,
 execute and forward lifecycle as Boot mode. Modules use the classic
 `config/<prefix>` init-params; requests such as `/admin/report.do` select the
-`/admin` module and its `/report` mapping. The first mapping returned by the
-container registration is used for classic URL construction (`*.do` is the
-fallback); the Boot handler mapping still supports every configured pattern.
+`/admin` module and its `/report` mapping. Every servlet mapping returned by
+the container registration is tried; the first one is used for classic URL
+construction (`*.do` is the fallback).
 
-Classic mode uses direct instantiation, not Spring dependency injection:
-actions, forms, plugins and processors are created by class name. If the
-application needs DI, keep the Boot starter (or make the classes Spring beans
-and use the Boot mode). `ActionServlet.getRequestProcessor(moduleConfig)`
+Classic mode uses direct instantiation by default. If the web application
+registers a Spring root context (for example through
+`ContextLoaderListener`), the servlet discovers it and resolves actions,
+forms and processors through Spring instead — the idiomatic way to get
+dependency injection in classic deployments. `ActionServlet.getRequestProcessor(moduleConfig)`
 returns the processor serving a module.
 
 ### Classic RequestProcessor compatibility

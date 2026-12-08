@@ -22,7 +22,7 @@ import org.apache.struts.util.ModuleUtils;
  *
  * <p>The classic {@code processForward}/{@code processInclude} hooks use the
  * opposite return convention (true means "continue", false means "handled")
- * and are therefore not bridged; see the migration guide.</p>
+ * and are therefore not bridged; use the engine hooks instead.</p>
  */
 public class RequestProcessor
     extends org.apache.struts.spring.RequestProcessor {
@@ -105,6 +105,8 @@ public class RequestProcessor
         HttpServletResponse response) {
         super.processCachedMessages(request, response);
     }
+
+
 
     /**
      * The engine exposes the module configuration under the classic field

@@ -56,4 +56,12 @@ class ClassicActionServletTest {
         assertEquals(200, response.statusCode(), response.body());
         assertTrue(response.body().contains("Admin report"));
     }
+
+    @Test
+    void everyRegisteredServletMappingIsTried() throws Exception {
+        HttpResponse<String> response = get("/action/Welcome");
+
+        assertEquals(200, response.statusCode(), response.body());
+        assertTrue(response.body().contains("Welcome classic"));
+    }
 }
