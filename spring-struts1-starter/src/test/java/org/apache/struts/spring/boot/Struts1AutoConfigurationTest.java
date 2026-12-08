@@ -1,17 +1,26 @@
 package org.apache.struts.spring.boot;
 
+import jakarta.servlet.Filter;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.context.support.StandardServletEnvironment;
 import org.springframework.web.servlet.DispatcherServlet;
 
+import org.apache.struts.action.ActionServlet;
 import org.apache.struts.spring.StrutsHandlerMapping;
 import org.apache.struts.taglib.spring.TagFormLocator;
 
@@ -26,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * parses the classpath fixture configuration through the
  * <code>spring.struts1.config</code> property.</p>
  */
+@ExtendWith(OutputCaptureExtension.class)
 class Struts1AutoConfigurationTest {
 
     private final WebApplicationContextRunner runner =
@@ -43,8 +53,24 @@ class Struts1AutoConfigurationTest {
                 context.setServletContext(new MockServletContext()))
             .withPropertyValues(
                 "spring.struts1.config=classpath:struts-config.xml")
+            .withUserConfiguration(ApplicationFilterConfiguration.class)
             .withConfiguration(AutoConfigurations.of(
                 Struts1AutoConfiguration.class));
+
+    @Configuration(proxyBeanMethods = false)
+    static class ApplicationFilterConfiguration {
+
+        @Bean
+        FilterRegistrationBean<Filter> applicationFilter() {
+            FilterRegistrationBean<Filter> registration =
+                new FilterRegistrationBean<>(
+                    (request, response, chain) ->
+                        chain.doFilter(request, response));
+            registration.setName("applicationFilter");
+            registration.addUrlPatterns("/*");
+            return registration;
+        }
+    }
 
     @Test
     void registersEngineBeansAndFrontServlet() {
@@ -53,26 +79,40 @@ class Struts1AutoConfigurationTest {
             assertThat(context).hasBean("strutsEngineRegistrar");
             assertThat(context).hasBean("strutsEngineInitializer");
             assertThat(context).hasBean("strutsInstanceResolver");
-            assertThat(context).hasBean("strutsHandlerMapping");
+            assertThat(context).hasSingleBean(StrutsHandlerMapping.class);
             assertThat(context).hasBean("strutsHandlerAdapter");
             assertThat(context).hasBean("dispatcherServlet");
             assertThat(context).hasBean("multipartResolver");
             assertThat(context).hasBean("springRequestContext");
+            assertThat(context).hasBean("applicationFilter");
 
-            org.springframework.boot.web.servlet.FilterRegistrationBean<?>
-                filter = context.getBean("springRequestContext",
-                    org.springframework.boot.web.servlet
-                        .FilterRegistrationBean.class);
+            FilterRegistrationBean<?> filter = context.getBean(
+                "springRequestContext", FilterRegistrationBean.class);
             assertThat(filter.getFilter())
                 .isInstanceOf(org.springframework.web.filter
                     .RequestContextFilter.class);
             assertThat(filter.getUrlPatterns()).containsExactly("/*");
+
+            FilterRegistrationBean<?> applicationFilter = context.getBean(
+                "applicationFilter", FilterRegistrationBean.class);
+            assertThat(applicationFilter.getUrlPatterns())
+                .containsExactly("/*");
+
+            ServletRegistrationBean<?> facade = context.getBean(
+                "actionServletFacade", ServletRegistrationBean.class);
+            assertThat(facade.isEnabled()).isFalse();
+            assertThat(context.getBean(ActionServlet.class).getServletConfig())
+                .isNotNull();
 
             ServletRegistrationBean<?> registration = context.getBean(
                 "dispatcherServletRegistration",
                 ServletRegistrationBean.class);
             assertThat(registration.getServletName()).isEqualTo("action");
             assertThat(registration.getUrlMappings()).containsExactly("*.do", "/error");
+            assertThat(context.getBeansOfType(ServletRegistrationBean.class)
+                .values().stream()
+                .filter(servlet -> servlet.getUrlMappings().contains("*.do"))
+                .count()).isEqualTo(1);
 
             assertThat(context.getBean(StrutsHandlerMapping.class)
                 .getServletMapping()).isEqualTo("*.do");
@@ -80,6 +120,18 @@ class Struts1AutoConfigurationTest {
             // Tag services: the taglib module is on the test classpath
             assertThat(context).hasSingleBean(TagFormLocator.class);
         });
+    }
+
+    @Test
+    void logsEffectiveMapping(CapturedOutput output) {
+        runner.run(context -> assertThat(
+            context.getBean(StrutsHandlerMapping.class)
+                .getServletMapping()).isEqualTo("*.do"));
+
+        assertThat(output)
+            .contains("Struts handler mapping")
+            .contains("*.do")
+            .contains("Struts front servlet 'action'");
     }
 
     @Test
@@ -95,6 +147,30 @@ class Struts1AutoConfigurationTest {
                 assertThat(context.getBean(StrutsHandlerMapping.class)
                     .getServletMapping()).isEqualTo("/action/*");
             });
+    }
+
+    @Test
+    void requestProcessorPropertyAppliesAsDefault() {
+        runner.withPropertyValues(
+                "spring.struts1.request-processor="
+                    + TestRequestProcessor.class.getName())
+            .run(context -> assertThat(
+                context.getBean(ActionServlet.class).getModuleConfig()
+                    .getControllerConfig().getProcessorClass())
+                .isEqualTo(TestRequestProcessor.class.getName()));
+    }
+
+    @Test
+    void explicitProcessorClassWinsOverProperty() {
+        runner.withPropertyValues(
+                "spring.struts1.request-processor="
+                    + OverrideRequestProcessor.class.getName(),
+                "spring.struts1.config"
+                    + "=classpath:struts-config-custom-processor.xml")
+            .run(context -> assertThat(
+                context.getBean(ActionServlet.class).getModuleConfig()
+                    .getControllerConfig().getProcessorClass())
+                .isEqualTo(TestRequestProcessor.class.getName()));
     }
 
     @Test

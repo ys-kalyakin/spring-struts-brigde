@@ -1,12 +1,19 @@
 package org.apache.struts.spring;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import org.springframework.core.Ordered;
+import org.springframework.web.servlet.HandlerExecutionChain;
+import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.handler.AbstractHandlerMapping;
+import org.springframework.web.servlet.handler.MappedInterceptor;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import org.apache.struts.Globals;
 import org.apache.struts.action.ActionMapping;
@@ -41,8 +48,19 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
 
     private String prefix;
 
+    /** Interceptors held by the Spring MVC handler mapping, resolved lazily. */
+    private volatile HandlerInterceptor[] mvcInterceptors;
+
+    private volatile boolean mvcInterceptorsResolved;
+
+    /** Warn once about an action path that matches the mapping but is absent. */
+    private final AtomicBoolean warnedMissingAction = new AtomicBoolean();
+
     public StrutsHandlerMapping(ActionServlet actionServlet) {
         this.actionServlet = actionServlet;
+        // Catch-all Spring MVC resource mappings must not consume the
+        // configured Struts servlet mapping first.
+        setOrder(Ordered.HIGHEST_PRECEDENCE);
     }
 
     /**
@@ -74,6 +92,8 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
         extension = null;
         prefix = null;
         if (servletMapping == null) {
+            log.warn("Struts servlet mapping is null; action requests will "
+                + "not be routed");
             return;
         }
         if (servletMapping.startsWith("*")) {
@@ -94,6 +114,48 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
         // Expose the mapping for URL construction in the tag libraries
         getServletContext().setAttribute(Globals.SERVLET_KEY, servletMapping);
         parseServletMapping();
+        if (servletMapping != null) {
+            log.info("Struts handler mapping registered for servlet mapping "
+                + "'{}'", servletMapping);
+        }
+    }
+
+    @Override
+    protected HandlerExecutionChain getHandlerExecutionChain(Object handler,
+        HttpServletRequest request) {
+        HandlerExecutionChain chain =
+            super.getHandlerExecutionChain(handler, request);
+        for (HandlerInterceptor interceptor : mvcInterceptors()) {
+            HandlerInterceptor target = interceptor;
+            if (interceptor instanceof MappedInterceptor mappedInterceptor) {
+                if (!mappedInterceptor.matches(request)) {
+                    continue;
+                }
+                target = mappedInterceptor.getInterceptor();
+            }
+            if (!chain.getInterceptorList().contains(target)) {
+                chain.addInterceptor(target);
+            }
+        }
+        return chain;
+    }
+
+    /**
+     * Return the interceptors of the unique Spring MVC handler mapping. The
+     * lookup is lazy so the MVC mapping can finish its own initialization;
+     * the result is immutable after the context refresh and is cached.
+     */
+    private HandlerInterceptor[] mvcInterceptors() {
+        if (!mvcInterceptorsResolved) {
+            RequestMappingHandlerMapping mvcMapping =
+                obtainApplicationContext().getBeanProvider(
+                    RequestMappingHandlerMapping.class).getIfUnique();
+            mvcInterceptors = (mvcMapping != null)
+                ? mvcMapping.getAdaptedInterceptors() : null;
+            mvcInterceptorsResolved = true;
+        }
+        return (mvcInterceptors != null)
+            ? mvcInterceptors : new HandlerInterceptor[0];
     }
 
     @Override
@@ -140,6 +202,11 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
                 (config == null ? "NOT FOUND" : config.getType()));
         }
         if (config == null) {
+            if (warnedMissingAction.compareAndSet(false, true)) {
+                log.warn("Request path {} matches servlet mapping {} but no "
+                    + "action mapping exists; check struts-config",
+                    path, servletMapping);
+            }
             return null;
         }
         if (!(config instanceof ActionMapping)) {

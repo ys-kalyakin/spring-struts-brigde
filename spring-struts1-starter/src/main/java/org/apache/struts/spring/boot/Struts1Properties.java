@@ -31,6 +31,12 @@ public class Struts1Properties {
     /** Validate the configuration XML while parsing (the classic <code>validating</code> init-param). */
     private boolean validating = true;
 
+    /**
+     * Default request processor class for modules that do not declare an
+     * explicit custom <code>processorClass</code> in their configuration.
+     */
+    private String requestProcessor;
+
     /** Name of the registered front servlet. */
     private String servletName = "action";
 
@@ -58,6 +64,14 @@ public class Struts1Properties {
 
     public void setValidating(boolean validating) {
         this.validating = validating;
+    }
+
+    public String getRequestProcessor() {
+        return requestProcessor;
+    }
+
+    public void setRequestProcessor(String requestProcessor) {
+        this.requestProcessor = requestProcessor;
     }
 
     public String getServletName() {

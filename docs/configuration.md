@@ -10,8 +10,9 @@ The starter is configured with Spring properties in the `spring.struts1.*` names
 | `spring.struts1.config` | `/WEB-INF/struts-config.xml` | Configuration resource(s) of the default module — the classic `config` init-param, a comma-separated list. |
 | `spring.struts1.config.<prefix>` | — | Configuration of a module — the classic `config/<prefix>` init-param, e.g. `spring.struts1.config.admin=/WEB-INF/struts-config-admin.xml`. |
 | `spring.struts1.validating` | `true` | Validate the configuration XML while parsing (the classic `validating` init-param). |
+| `spring.struts1.request-processor` | — | Default request processor class for modules that do not declare their own `processorClass`. |
 | `spring.struts1.servlet-name` | `action` | Name of the registered front servlet. |
-| `spring.struts1.mapping.url-pattern` | `*.do` | URL patterns the front servlet is mapped to (the classic servlet-mapping), as a list: `*.do`, `/action/*`. |
+| `spring.struts1.mapping.url-pattern` | `*.do` | URL patterns the front servlet is mapped to (the classic servlet-mapping), as a list: `*.do`, `/action/*`. Also read by a manual `@Import(StrutsEngineConfiguration.class)`; the first pattern is used. |
 
 ## Examples
 
@@ -36,6 +37,14 @@ spring.struts1.mapping.url-pattern=*.do,/action/*
 
 Module configs cannot be bound next to the scalar `config` key as a typed map, so they are read from the `Environment` by property name — the classic `config/<prefix>` contract, one property per module prefix.
 
+## Spring MVC interceptors and filters
+
+Interceptors registered for Spring MVC — through `WebMvcConfigurer.addInterceptors` or as `MappedInterceptor` beans — also run for requests routed to Struts actions. Include and exclude path patterns are honored: an interceptor registered for `/api/**` does not run for `/welcome.do`. Interceptors set directly on the `StrutsHandlerMapping` bean run before the MVC interceptors. An interceptor that must not see action traffic should exclude the Struts URL pattern.
+
+The starter registers a `RequestContextFilter` named `springRequestContext` mapped to `/*`, so request-scoped Spring facilities are available to JSPs that are rendered directly. This filter is additive: it does not replace or disable filters registered by the application.
+
+The `ActionServlet` bean is a facade for the classic configuration contract, not a request-handling servlet. The starter maps the `DispatcherServlet` to `spring.struts1.mapping.url-pattern`; `StrutsHandlerMapping` selects the action inside that servlet. No separate `.do` servlet registration is created.
+
 ## Custom request processors
 
 A module can replace the built-in request lifecycle by naming a class that
@@ -53,6 +62,16 @@ concurrently, so hook implementations must be stateless or thread-safe. The
 classic default and `TilesRequestProcessor` values, as well as an absent
 attribute, keep the built-in lifecycle; a class that cannot be loaded or does
 not extend the engine's base type fails startup.
+
+A custom processor receives `ServletContext` through `ServletContextAware`
+during Spring bean creation (in a web context) and again through `init(...)`
+before the first request. Do not use it in the constructor; `@PostConstruct`
+is the earliest supported point in a web context.
+
+When `spring.struts1.request-processor` is set, it becomes the default
+`processorClass` for every module that leaves the value at the classic default
+or empty. A module that declares a custom class (including
+`TilesRequestProcessor`) keeps its own value.
 
 The available hooks, their order, and the steps for porting a classic
 `RequestProcessor` subclass are described in the

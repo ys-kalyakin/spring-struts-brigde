@@ -11,6 +11,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.web.context.ServletConfigAware;
 import org.springframework.web.context.WebApplicationContext;
 
+import org.apache.struts.action.ActionServlet;
 import org.apache.struts.spring.EnvironmentServletConfig;
 import org.apache.struts.spring.StrutsHandlerMapping;
 
@@ -48,6 +49,13 @@ public class StrutsBootConfigurer implements BeanPostProcessor,
             EnvironmentServletConfig config = buildServletConfig();
             if (config.getServletContext() != null) {
                 aware.setServletConfig(config);
+            }
+        }
+        if (bean instanceof ActionServlet actionServlet) {
+            String processor = applicationContext.getEnvironment()
+                .getProperty("spring.struts1.request-processor");
+            if (processor != null && !processor.isBlank()) {
+                actionServlet.setDefaultProcessorClass(processor.trim());
             }
         }
         if (bean instanceof StrutsHandlerMapping mapping) {

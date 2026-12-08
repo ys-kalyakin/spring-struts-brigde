@@ -19,12 +19,13 @@ import org.springframework.context.ApplicationContextAware;
 
 import org.apache.struts.Globals;
 import org.apache.struts.config.ActionConfig;
+import org.apache.struts.config.ControllerConfig;
+import org.apache.struts.config.ControllerConfigValidator;
 import org.apache.struts.config.ExceptionConfig;
 import org.apache.struts.config.FormBeanConfig;
 import org.apache.struts.config.FormPropertyConfig;
 import org.apache.struts.config.ForwardConfig;
 import org.apache.struts.config.MessageResourcesConfig;
-import org.apache.struts.config.ControllerConfigValidator;
 import org.apache.struts.config.ModuleConfig;
 import org.apache.struts.config.ModuleConfigFactory;
 import org.apache.struts.config.PlugInConfig;
@@ -61,6 +62,12 @@ public class ActionServlet extends HttpServlet
     /** Should the Digester validate the configuration XML against its DTD? */
     protected boolean validating = true;
 
+    /**
+     * Default request processor class for modules that do not declare an
+     * explicit custom <code>processorClass</code>.
+     */
+    protected String defaultProcessorClass;
+
     /** The parsed module configurations, keyed by prefix (default module: ""). */
     protected Map<String, ModuleConfig> moduleConfigs = new HashMap<>();
 
@@ -84,6 +91,14 @@ public class ActionServlet extends HttpServlet
     @Override
     public void setApplicationContext(ApplicationContext applicationContext) {
         this.applicationContext = applicationContext;
+    }
+
+    /**
+     * Set the default request processor class applied to modules that do not
+     * declare an explicit custom class in their configuration.
+     */
+    public void setDefaultProcessorClass(String defaultProcessorClass) {
+        this.defaultProcessorClass = defaultProcessorClass;
     }
 
     /**
@@ -264,6 +279,7 @@ public class ActionServlet extends HttpServlet
             parseModuleConfigFile(url, mconfig);
         }
 
+        applyDefaultProcessorClass(mconfig);
         validateControllerConfig(mconfig);
 
         // Process config inheritance ("extends") before freezing: form
@@ -285,6 +301,25 @@ public class ActionServlet extends HttpServlet
         mconfig.freeze();
         moduleConfigs.put(prefix, mconfig);
         getServletContext().setAttribute(Globals.MODULE_KEY + prefix, mconfig);
+    }
+
+    /**
+     * Apply the configured default processor class when the module did not
+     * choose a custom one. The classic default and an empty value mean "not
+     * customized"; Tiles and custom classes keep their declared value.
+     */
+    private void applyDefaultProcessorClass(ModuleConfig mconfig) {
+        if (defaultProcessorClass == null
+            || defaultProcessorClass.isBlank()) {
+            return;
+        }
+        ControllerConfig controller = mconfig.getControllerConfig();
+        String current = controller.getProcessorClass();
+        if (current == null || current.isBlank()
+            || "org.apache.struts.action.RequestProcessor".equals(
+                current.trim())) {
+            controller.setProcessorClass(defaultProcessorClass);
+        }
     }
 
     /**

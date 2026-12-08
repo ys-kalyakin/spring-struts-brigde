@@ -2,6 +2,7 @@ package org.apache.struts.spring;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 
 import org.apache.struts.action.ActionServlet;
 
@@ -39,8 +40,17 @@ public class StrutsEngineConfiguration {
 
     @Bean
     public StrutsHandlerMapping strutsHandlerMapping(
-        ActionServlet actionServlet) {
-        return new StrutsHandlerMapping(actionServlet);
+        ActionServlet actionServlet, Environment environment) {
+        StrutsHandlerMapping mapping = new StrutsHandlerMapping(actionServlet);
+        String patterns = environment.getProperty(
+            "spring.struts1.mapping.url-pattern");
+        if (patterns != null) {
+            int comma = patterns.indexOf(',');
+            String first = (comma >= 0)
+                ? patterns.substring(0, comma) : patterns;
+            mapping.setServletMapping(first.trim());
+        }
+        return mapping;
     }
 
     @Bean

@@ -8,6 +8,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -49,6 +50,9 @@ class RequestProcessorExtensionTest {
 
     static final AtomicInteger ACTION_EXECUTIONS = new AtomicInteger();
 
+    static final List<Boolean> POST_CONSTRUCT_CONTEXT =
+        new CopyOnWriteArrayList<>();
+
     private AnnotationConfigWebApplicationContext context;
 
     private StrutsHandlerAdapter adapter;
@@ -60,8 +64,10 @@ class RequestProcessorExtensionTest {
         DESTROYED.set(0);
         ACTION_PERFORMS.set(0);
         ACTION_EXECUTIONS.set(0);
+        POST_CONSTRUCT_CONTEXT.clear();
 
         context = new AnnotationConfigWebApplicationContext();
+        context.setServletContext(new MockServletContext());
         context.register(GreetingService.class);
         context.refresh();
 
@@ -111,6 +117,14 @@ class RequestProcessorExtensionTest {
 
         assertEquals(List.of("hello"), INJECTED_VALUES,
             "the Spring dependency must be injected before the first request");
+    }
+
+    @Test
+    void servletContextIsAvailableBeforeInit() throws Exception {
+        handle(module("", CustomProcessor.class.getName()));
+
+        assertEquals(List.of(true), POST_CONSTRUCT_CONTEXT,
+            "ServletContextAware must run during createBean");
     }
 
     @Test
@@ -205,6 +219,11 @@ class RequestProcessorExtensionTest {
 
         @Autowired
         private GreetingService greetingService;
+
+        @PostConstruct
+        void captureServletContext() {
+            POST_CONSTRUCT_CONTEXT.add(servletContext != null);
+        }
 
         @Override
         public void init(ActionServlet actionServlet,

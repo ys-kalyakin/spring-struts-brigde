@@ -5,6 +5,9 @@ import java.util.EnumSet;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -53,6 +56,9 @@ import org.apache.struts.util.SessionFormMutexRegistry;
 @EnableConfigurationProperties(Struts1Properties.class)
 @Import({StrutsEngineConfiguration.class, TagServicesConfiguration.class})
 public class Struts1AutoConfiguration {
+
+    private static final Logger log =
+        LoggerFactory.getLogger(Struts1AutoConfiguration.class);
 
     /**
      * Boot-mode configuration of the engine beans (servlet config adapter
@@ -113,6 +119,8 @@ public class Struts1AutoConfiguration {
                 patterns.toArray(new String[0]));
         registration.setName(properties.getServletName());
         registration.setLoadOnStartup(2);
+        log.info("Struts front servlet '{}' serves {}", registration
+            .getServletName(), properties.getMapping().getUrlPattern());
         return registration;
     }
 

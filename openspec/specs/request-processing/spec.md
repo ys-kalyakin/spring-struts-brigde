@@ -21,6 +21,17 @@ A request to an action SHALL be routed by the path without the suffix: a request
 - **WHEN** a request `GET /exercise/bean-write.do` arrives and the module `/exercise` is registered with a mapping `path="/bean-write"`
 - **THEN** the request is handled by the `/bean-write` mapping of the `/exercise` module
 
+### Requirement: Struts routing takes precedence over other Spring MVC handler mappings
+When the engine shares a `DispatcherServlet` with other Spring MVC handler mappings, requests matching the configured Struts servlet mapping SHALL be routed to the engine before Spring MVC resource, default-servlet, or controller handler mappings. Paths outside the Struts servlet mapping SHALL remain available to those mappings.
+
+#### Scenario: Action request in an application with REST endpoints
+- **WHEN** a `DispatcherServlet` has a REST controller, a `/**` static resource handler, and the engine, and a request `GET /Welcome.do` matches an action mapping `/Welcome`
+- **THEN** the request is handled by the Struts action and not by the resource handler
+
+#### Scenario: REST request stays outside the engine
+- **WHEN** the same application receives `GET /api/greeting`, which does not match the Struts servlet mapping
+- **THEN** the REST controller handles the request and the engine does not claim it
+
 ### Requirement: Unregistered path returns 404
 A request to a path with no registered mapping SHALL produce a 404 response.
 
@@ -222,3 +233,58 @@ A custom processor SHALL be able to replace the built-in behavior of each reques
 
 - **WHEN** the action pipeline throws an exception and the custom processor overrides exception handling
 - **THEN** the custom implementation handles the exception instead of the built-in declarative exception handling
+
+### Requirement: Spring MVC interceptors apply to action requests
+
+When the engine runs under a Spring MVC `DispatcherServlet`, `HandlerInterceptor`s registered for Spring MVC, including `MappedInterceptor`s created by `WebMvcConfigurer.addInterceptors`, SHALL apply to requests routed to Struts actions. Path patterns and registration order SHALL be preserved, and no interceptor SHALL run twice.
+
+#### Scenario: Boot interceptor wraps an action
+
+- **WHEN** a Spring Boot application registers a `HandlerInterceptor` through `WebMvcConfigurer.addInterceptors` and a request `GET /Welcome.do` is handled by a Struts action
+- **THEN** `preHandle`, `postHandle`, and `afterCompletion` run for that request
+
+#### Scenario: Interceptor path patterns are honored
+
+- **WHEN** the interceptor is registered with the path pattern `/api/**` and the request `GET /Welcome.do` is handled by a Struts action
+- **THEN** the interceptor does not run for that request
+
+#### Scenario: No duplicate execution
+
+- **WHEN** an interceptor is also detected as a `MappedInterceptor` bean by the Struts handler mapping
+- **THEN** it runs at most once for the request
+
+### Requirement: Startup reports the effective Struts mapping
+
+The Struts handler mapping SHALL report the effective servlet mapping at INFO when it initializes, and SHALL log a WARN when the servlet mapping is null and action routing is disabled.
+
+#### Scenario: Successful initialization
+
+- **WHEN** the handler mapping initializes with the servlet mapping `*.do`
+- **THEN** an INFO record names `*.do`
+
+#### Scenario: Null servlet mapping
+
+- **WHEN** the handler mapping is configured with a null servlet mapping
+- **THEN** a WARN record states that action requests will not be routed
+
+### Requirement: Manual configuration resolves the servlet mapping
+A manually imported engine configuration SHALL apply the first pattern from `spring.struts1.mapping.url-pattern` to the Struts handler mapping and SHALL default to `*.do` when the property is absent. This SHALL match the starter's behavior.
+
+#### Scenario: Property applies in manual mode
+- **WHEN** an application imports `StrutsEngineConfiguration` and sets `spring.struts1.mapping.url-pattern=/action/*` without the starter
+- **THEN** the Struts handler mapping routes with `/action/*`
+
+#### Scenario: Default without the property
+- **WHEN** an application imports `StrutsEngineConfiguration` without the mapping property
+- **THEN** the Struts handler mapping uses `*.do`
+
+### Requirement: Unmatched action path is reported
+When a request path matches the configured servlet mapping but no action mapping exists, the handler mapping SHALL log a WARN once per mapping instance with the request path and the servlet mapping; later misses SHALL remain at DEBUG.
+
+#### Scenario: First unmatched action path warns
+- **WHEN** a request `GET /Missing.do` matches `*.do` but no action mapping `/Missing` exists
+- **THEN** a WARN record names `/Missing.do` and `*.do`
+
+#### Scenario: Repeated misses stay quiet
+- **WHEN** another request to the same unmatched path or another unmatched action path arrives
+- **THEN** no additional WARN record is emitted by that mapping instance

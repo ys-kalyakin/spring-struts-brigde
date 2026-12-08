@@ -64,3 +64,43 @@ The starter SHALL support being fully disabled via the property `spring.struts1.
 #### Scenario: Disabling via the property
 - **WHEN** the application sets `spring.struts1.enabled=false`
 - **THEN** the engine beans and the starter's `DispatcherServlet` are not registered, and the MVC application works with its own controllers
+
+### Requirement: ActionServlet facade is not a mapped servlet
+The starter SHALL initialize the `ActionServlet` as a facade for the classic configuration contract and SHALL NOT register it as a request-handling servlet. The `DispatcherServlet` SHALL own the configured Struts servlet mapping.
+
+#### Scenario: Facade is initialized without a servlet mapping
+- **WHEN** the starter is active
+- **THEN** the `ActionServlet` bean is initialized and no servlet registration maps it to the Struts URL pattern or another request path
+
+#### Scenario: Action requests go through the DispatcherServlet
+- **WHEN** a request `GET /Welcome.do` matches the configured Struts mapping
+- **THEN** the `DispatcherServlet` handles the request and the Struts handler mapping selects the action
+
+### Requirement: Request-context filter is additive
+The starter SHALL register a `RequestContextFilter` under the `springRequestContext` name for request-scoped access from JSPs and SHALL NOT replace or disable filters registered by the application.
+
+#### Scenario: Built-in filter is registered
+- **WHEN** the starter is active
+- **THEN** a `springRequestContext` filter registration with URL pattern `/*` exists
+
+#### Scenario: Application filter coexists
+- **WHEN** the application registers its own filter
+- **THEN** both the application filter and `springRequestContext` are registered and the application filter chain still runs
+
+### Requirement: Default request processor property
+The starter SHALL accept `spring.struts1.request-processor` as the default request processor class for modules that do not declare an explicit custom `processorClass` in their configuration. An explicit module value SHALL take precedence.
+
+#### Scenario: Property applies to an unconfigured module
+- **WHEN** the application sets `spring.struts1.request-processor=com.example.AuditProcessor` and a module's configuration leaves `processorClass` at the built-in default
+- **THEN** that module uses `com.example.AuditProcessor` as its request processor
+
+#### Scenario: Explicit module value wins
+- **WHEN** the property is set and a module declares its own `processorClass` in `struts-config.xml`
+- **THEN** the module keeps its declared class
+
+### Requirement: Startup reports the front servlet
+The starter SHALL log the registered front servlet name and the Struts URL patterns it serves at INFO during startup.
+
+#### Scenario: Front servlet is reported
+- **WHEN** the starter registers the front servlet with `spring.struts1.mapping.url-pattern=*.do`
+- **THEN** an INFO record names the servlet and the `*.do` pattern

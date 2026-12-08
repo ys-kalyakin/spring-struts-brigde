@@ -77,6 +77,7 @@ The classic init-param contract is read from Spring properties
 | `spring.struts1.config` | `/WEB-INF/struts-config.xml` | init-param `config` (comma-separated list) |
 | `spring.struts1.config.<prefix>` | — | init-param `config/<prefix>` (modules) |
 | `spring.struts1.validating` | `true` | init-param `validating` |
+| `spring.struts1.request-processor` | — | default request processor for modules without an explicit `processorClass` |
 | `spring.struts1.mapping.url-pattern` | `*.do` | `servlet-mapping` (list: `*.do`, `/action/*`) |
 | `spring.struts1.servlet-name` | `action` | `<servlet-name>` |
 | `spring.struts1.enabled` | `true` | — (disables the starter entirely) |
@@ -87,6 +88,15 @@ A `classpath:` path is supported:
 run and the WAR deployment (that is how the demo does it). Module configs
 are set with properties suffixed by the module prefix, for example
 `spring.struts1.config.admin=/WEB-INF/struts-config-admin.xml`.
+
+The mapping property is also read by a manual
+`@Import(StrutsEngineConfiguration.class)`, so the starter and a classic
+manual import route with the same pattern; the first pattern in the list is
+used.
+
+`spring.struts1.request-processor` sets a default request processor for
+modules that leave `processorClass` at the classic default or empty. A module
+that declares its own class keeps it.
 
 ## Step 4. Annotations on actions and forms (optional)
 
@@ -225,6 +235,13 @@ public class AuditRequestProcessor extends RequestProcessor {
 }
 ```
 
+The processor receives `ServletContext` through `ServletContextAware` during
+bean creation (in a web context) and again through `init(...)` before the first
+request. Do not use it in the constructor; `@PostConstruct` is the earliest
+supported point in a web context. The starter's
+`spring.struts1.request-processor` property supplies the default class for
+modules that do not declare one.
+
 The engine exposes these hooks, in pipeline order:
 
 - `processPreprocess` — before every other stage; return `false` when the
@@ -250,8 +267,12 @@ the hook signatures to the engine's parameters, and keep `processorClass`
 pointing at the ported class. The classic-only API (`processRoles`,
 `processPath`, module-relative forward helpers and commons-chain
 integration) is not part of the engine; keep that logic in a servlet filter,
-a Spring MVC interceptor, or an overridden hook. The engine's base class is
-not source-compatible with classic
+a Spring MVC interceptor, or an overridden hook. Spring MVC interceptors
+registered through `WebMvcConfigurer.addInterceptors` (and
+`MappedInterceptor` beans) run for action requests too, and their path
+patterns are honored; an interceptor that must not see action traffic should
+exclude the Struts servlet mapping. The engine's base class is not
+source-compatible with classic
 `org.apache.struts.action.RequestProcessor` subclasses.
 
 ## Checking against the demo
