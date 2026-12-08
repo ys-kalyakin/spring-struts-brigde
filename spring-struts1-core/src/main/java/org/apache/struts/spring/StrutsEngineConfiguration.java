@@ -23,8 +23,20 @@ public class StrutsEngineConfiguration {
     }
 
     @Bean
-    public ActionServlet actionServlet() {
-        return new ActionServlet();
+    public ActionServlet actionServlet(StrutsInstanceResolver resolver,
+        Environment environment) {
+        ActionServlet servlet = new ActionServlet();
+        servlet.setInstanceResolver(resolver);
+        String processor = environment.getProperty(
+            "spring.struts1.request-processor");
+        if (processor == null) {
+            processor = environment.getProperty(
+                "spring.struts1.requestProcessor");
+        }
+        if (processor != null && !processor.isBlank()) {
+            servlet.setDefaultProcessorClass(processor.trim());
+        }
+        return servlet;
     }
 
     @Bean

@@ -15,6 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.webmvc.autoconfigure.WebMvcProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.boot.web.servlet.ServletRegistrationBean;
@@ -52,7 +53,7 @@ import org.apache.struts.util.SessionFormMutexRegistry;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(name = "spring.struts1.enabled",
     havingValue = "true", matchIfMissing = true)
-@EnableConfigurationProperties(Struts1Properties.class)
+@EnableConfigurationProperties({Struts1Properties.class, WebMvcProperties.class})
 @Import({StrutsEngineConfiguration.class, TagServicesConfiguration.class})
 public class Struts1AutoConfiguration {
 
@@ -77,8 +78,16 @@ public class Struts1AutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean(DispatcherServlet.class)
-    public DispatcherServlet dispatcherServlet() {
-        return new DispatcherServlet();
+    public DispatcherServlet dispatcherServlet(WebMvcProperties properties) {
+        DispatcherServlet servlet = new DispatcherServlet();
+        servlet.setDispatchOptionsRequest(
+            properties.isDispatchOptionsRequest());
+        servlet.setDispatchTraceRequest(properties.isDispatchTraceRequest());
+        servlet.setEnableLoggingRequestDetails(
+            properties.isLogRequestDetails());
+        servlet.setPublishEvents(
+            properties.isPublishRequestHandledEvents());
+        return servlet;
     }
 
     /**
@@ -147,11 +156,8 @@ public class Struts1AutoConfiguration {
 
     /**
      * Request-context exposure for direct JSP requests, registered the Boot
-     * way: the engine initializer's late attempt runs from an
-     * <code>InitializingBean</code>, after an embedded container has started
-     * and programmatic filter registration is rejected. Under this name the
-     * initializer's lazy attempt detects the existing registration and backs
-     * off.
+     * way. The engine initializer detects this bean and skips its own late
+     * programmatic filter registration.
      */
     @Bean
     public FilterRegistrationBean<RequestContextFilter>

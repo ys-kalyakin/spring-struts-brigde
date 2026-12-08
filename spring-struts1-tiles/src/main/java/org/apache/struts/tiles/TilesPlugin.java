@@ -6,6 +6,9 @@ import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.UnavailableException;
 
+import org.springframework.beans.factory.support.BeanDefinitionBuilder;
+import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+
 import org.apache.struts.action.ActionServlet;
 import org.apache.struts.action.PlugIn;
 import org.apache.struts.config.ModuleConfig;
@@ -328,9 +331,19 @@ public class TilesPlugin implements PlugIn {
                 ((org.springframework.context.ConfigurableApplicationContext)
                     applicationContext).getBeanFactory();
 
-            // one resolver serves every module; later plugin instances
-            // (moduleAware or not) reuse the already registered bean.
-            if (!beanFactory.containsSingleton("tilesDefinitionForwardResolver")) {
+            // One resolver serves every module; a user-defined resolver
+            // wins and later plugin instances reuse the registered one.
+            if (beanFactory.getBeanNamesForType(DefinitionForwardResolver.class,
+                    true, false).length > 0) {
+                return;
+            }
+            if (beanFactory instanceof BeanDefinitionRegistry registry) {
+                registry.registerBeanDefinition(
+                    "tilesDefinitionForwardResolver",
+                    BeanDefinitionBuilder.genericBeanDefinition(
+                        TilesDefinitionForwardResolver.class)
+                        .getBeanDefinition());
+            } else {
                 beanFactory.registerSingleton(
                     "tilesDefinitionForwardResolver",
                     new TilesDefinitionForwardResolver());

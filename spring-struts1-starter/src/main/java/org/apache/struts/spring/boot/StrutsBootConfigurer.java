@@ -22,17 +22,20 @@ import org.springframework.core.env.Environment;
 import org.springframework.web.context.ServletConfigAware;
 import org.springframework.web.context.WebApplicationContext;
 
-import org.apache.struts.action.ActionServlet;
 import org.apache.struts.spring.EnvironmentServletConfig;
+import org.apache.struts.spring.StrutsBootMode;
+import org.apache.struts.spring.StrutsEngineInitializer;
+import org.apache.struts.spring.StrutsEngineRegistrar;
 import org.apache.struts.spring.StrutsHandlerMapping;
 import org.apache.struts.spring.StrutsMessageSource;
 
 /**
  * Applies the Boot-mode configuration to the engine beans of the root
  * context: injects the {@link EnvironmentServletConfig} adapter into the
- * remaining {@link ServletConfigAware} beans (the registrar builds its own
+ * engine's {@link ServletConfigAware} beans (the registrar builds its own
  * adapter earlier, during the bean-definition phase) and synchronizes the
  * handler mapping with <code>spring.struts1.mapping.url-pattern</code>.
+ * Application beans are never touched.
  *
  * <p>The handler mapping is also promoted to the highest precedence: in the
  * Boot root context the MVC resource handler (<code>/**</code>) would
@@ -44,7 +47,7 @@ import org.apache.struts.spring.StrutsMessageSource;
  * the Boot web server has already created it.</p>
  */
 public class StrutsBootConfigurer implements BeanPostProcessor,
-    ApplicationContextAware, SmartInitializingSingleton {
+    ApplicationContextAware, SmartInitializingSingleton, StrutsBootMode {
 
     private static final Logger log =
         LoggerFactory.getLogger(StrutsBootConfigurer.class);
@@ -60,17 +63,12 @@ public class StrutsBootConfigurer implements BeanPostProcessor,
     @Override
     public Object postProcessBeforeInitialization(Object bean,
         String beanName) throws BeansException {
-        if (bean instanceof ServletConfigAware aware) {
+        if ((bean instanceof StrutsEngineRegistrar
+                || bean instanceof StrutsEngineInitializer)
+            && bean instanceof ServletConfigAware aware) {
             EnvironmentServletConfig config = buildServletConfig();
             if (config.getServletContext() != null) {
                 aware.setServletConfig(config);
-            }
-        }
-        if (bean instanceof ActionServlet actionServlet) {
-            String processor = binder().bind(
-                "spring.struts1.request-processor", String.class).orElse(null);
-            if (processor != null && !processor.isBlank()) {
-                actionServlet.setDefaultProcessorClass(processor.trim());
             }
         }
         if (bean instanceof StrutsHandlerMapping mapping) {
@@ -99,8 +97,12 @@ public class StrutsBootConfigurer implements BeanPostProcessor,
             return;
         }
         if (source instanceof HierarchicalMessageSource hierarchical) {
-            if (hierarchical.getParentMessageSource() == null) {
+            MessageSource parent = hierarchical.getParentMessageSource();
+            if (parent == null) {
                 hierarchical.setParentMessageSource(strutsSource);
+            } else if (!(parent instanceof StrutsMessageSource)) {
+                hierarchical.setParentMessageSource(
+                    new StrutsMessageSource(parent, strutsSource));
             }
         } else {
             log.warn("The application MessageSource {} is not hierarchical; "

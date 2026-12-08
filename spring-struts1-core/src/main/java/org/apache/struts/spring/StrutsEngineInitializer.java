@@ -68,9 +68,18 @@ public class StrutsEngineInitializer
     @Override
     public void afterPropertiesSet() throws ServletException {
         actionServlet.init(servletConfig);
-        registerRequestContextFilter();
-        registerSessionFormMutexListener();
+        if (!hasBean("springRequestContext")) {
+            registerRequestContextFilter();
+        }
+        if (!hasBean("strutsFormMutexListener")) {
+            registerSessionFormMutexListener();
+        }
         registerBeanNameResolver();
+    }
+
+    private boolean hasBean(String name) {
+        return applicationContext != null
+            && applicationContext.containsBean(name);
     }
 
     /**

@@ -96,6 +96,9 @@ public class ActionServlet extends HttpServlet
     /** The Spring context (used to resolve plugin beans and message resources). */
     protected transient ApplicationContext applicationContext;
 
+    /** Optional resolver shared with the Spring-managed engine beans. */
+    protected transient StrutsInstanceResolver instanceResolver;
+
     /** Guard against double initialization (container + engine initializer). */
     private boolean initialized;
 
@@ -130,6 +133,18 @@ public class ActionServlet extends HttpServlet
      */
     public void setDefaultProcessorClass(String defaultProcessorClass) {
         this.defaultProcessorClass = defaultProcessorClass;
+    }
+
+    public String getDefaultProcessorClass() {
+        return defaultProcessorClass;
+    }
+
+    public void setInstanceResolver(StrutsInstanceResolver instanceResolver) {
+        this.instanceResolver = instanceResolver;
+    }
+
+    public StrutsInstanceResolver getInstanceResolver() {
+        return instanceResolver;
     }
 
     /**
@@ -1192,18 +1207,21 @@ public class ActionServlet extends HttpServlet
 
     private RequestProcessorRegistry requestProcessorRegistry() {
         if (requestProcessorRegistry == null) {
-            StrutsInstanceResolver resolver = new StrutsInstanceResolver();
-            ApplicationContext context = applicationContext;
-            if (context == null) {
-                try {
-                    context = WebApplicationContextUtils
-                        .getWebApplicationContext(getServletContext());
-                } catch (IllegalStateException e) {
-                    context = null;
+            StrutsInstanceResolver resolver = instanceResolver;
+            if (resolver == null) {
+                resolver = new StrutsInstanceResolver();
+                ApplicationContext context = applicationContext;
+                if (context == null) {
+                    try {
+                        context = WebApplicationContextUtils
+                            .getWebApplicationContext(getServletContext());
+                    } catch (IllegalStateException e) {
+                        context = null;
+                    }
                 }
-            }
-            if (context != null) {
-                resolver.setApplicationContext(context);
+                if (context != null) {
+                    resolver.setApplicationContext(context);
+                }
             }
             requestProcessorRegistry = new RequestProcessorRegistry(null,
                 this, resolver);

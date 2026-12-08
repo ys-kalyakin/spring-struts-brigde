@@ -1,5 +1,6 @@
 package org.apache.struts.tiles;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -82,9 +83,30 @@ class TilesPluginTest {
         assertNotNull(factory, "factory stored under the classic key");
         assertTrue(factory instanceof DefinitionsFactory);
 
-        // the engine hook is a bean in the application context
+        // the engine hook is a regular bean definition in the context
+        assertTrue(applicationContext.getBeanFactory()
+            .containsBeanDefinition("tilesDefinitionForwardResolver"),
+            "The resolver must be a bean definition, not a raw singleton");
         assertNotNull(applicationContext.getBeanFactory()
             .getBean("tilesDefinitionForwardResolver"));
+    }
+
+    @Test
+    void userResolverWinsWithoutDuplication() throws Exception {
+        MockServletContext sc = contextServingConfigFixture();
+        ActionServlet servlet = servletWith(sc);
+        applicationContext.getBeanFactory().registerSingleton(
+            "customResolver",
+            (org.apache.struts.spring.DefinitionForwardResolver)
+                (path, request, response) -> false);
+
+        initPlugin(servlet, "",
+            "/org/apache/struts/tiles/fixtures/tiles-defs.xml");
+
+        assertEquals(1, applicationContext.getBeanFactory()
+            .getBeanNamesForType(
+                org.apache.struts.spring.DefinitionForwardResolver.class)
+            .length, "The plugin must not add a second resolver");
     }
 
     @Test

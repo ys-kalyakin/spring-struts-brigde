@@ -16,6 +16,7 @@ import org.springframework.boot.web.servlet.ServletRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 import org.springframework.web.context.support.StandardServletEnvironment;
 import org.springframework.web.servlet.DispatcherServlet;
@@ -45,10 +46,6 @@ class Struts1AutoConfigurationTest {
             context.setEnvironment(new StandardServletEnvironment());
             return context;
         })
-            // MockServletContext does not support programmatic filter
-            // registration: the engine initializer's late attempt logs its
-            // tolerated warning — real containers get the filter from the
-            // starter's FilterRegistrationBean instead.
             .withInitializer(context ->
                 context.setServletContext(new MockServletContext()))
             .withPropertyValues(
@@ -164,6 +161,27 @@ class Struts1AutoConfigurationTest {
                     .containsExactly("*.act", "/action/*");
                 assertThat(context.getBean(StrutsHandlerMapping.class)
                     .getServletMapping()).isEqualTo("*.act");
+            });
+    }
+
+    @Test
+    void appliesBootMvcPropertiesToDispatcherServlet() {
+        runner.withPropertyValues(
+                "spring.mvc.dispatch-options-request=true",
+                "spring.mvc.dispatch-trace-request=true",
+                "spring.mvc.log-request-details=true",
+                "spring.mvc.publish-request-handled-events=false")
+            .run(context -> {
+                DispatcherServlet servlet =
+                    context.getBean(DispatcherServlet.class);
+                assertThat(ReflectionTestUtils.getField(servlet,
+                    "dispatchOptionsRequest")).isEqualTo(true);
+                assertThat(ReflectionTestUtils.getField(servlet,
+                    "dispatchTraceRequest")).isEqualTo(true);
+                assertThat(ReflectionTestUtils.getField(servlet,
+                    "enableLoggingRequestDetails")).isEqualTo(true);
+                assertThat(ReflectionTestUtils.getField(servlet,
+                    "publishEvents")).isEqualTo(false);
             });
     }
 

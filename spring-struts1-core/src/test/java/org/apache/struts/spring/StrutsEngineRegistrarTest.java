@@ -153,6 +153,25 @@ class StrutsEngineRegistrarTest {
     }
 
     @Test
+    void bootMarkerKeepsApplicationMessageSourcePrimary() {
+        GenericWebApplicationContext context =
+            new GenericWebApplicationContext();
+        context.registerBeanDefinition("bootMode", BeanDefinitionBuilder
+            .genericBeanDefinition(BootMarker.class).getBeanDefinition());
+        DefaultListableBeanFactory registry =
+            registryWithRegistrar(context, new MockServletContext());
+
+        assertFalse(registry.containsBeanDefinition("messageSource"),
+            "Boot owns the primary messageSource");
+        assertTrue(registry.containsBeanDefinition("strutsMessageSource"),
+            "The Struts source stays available as a parent");
+        context.close();
+    }
+
+    static class BootMarker implements StrutsBootMode {
+    }
+
+    @Test
     void skipsUserRegisteredActionType() {
         GenericWebApplicationContext context =
             new GenericWebApplicationContext();

@@ -6,6 +6,7 @@ import org.springframework.mock.env.MockEnvironment;
 import org.apache.struts.action.ActionServlet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -49,6 +50,21 @@ class StrutsEngineConfigurationTest {
             new ActionServlet(), new MockEnvironment());
 
         assertEquals("*.do", mapping.getServletMapping());
+    }
+
+    @Test
+    void wiresResolverAndDefaultRequestProcessor() {
+        StrutsInstanceResolver resolver = new StrutsInstanceResolver();
+        MockEnvironment environment = new MockEnvironment()
+            .withProperty("spring.struts1.request-processor",
+                "com.example.Processor");
+
+        ActionServlet servlet =
+            configuration.actionServlet(resolver, environment);
+
+        assertSame(resolver, servlet.getInstanceResolver());
+        assertEquals("com.example.Processor",
+            servlet.getDefaultProcessorClass());
     }
 
     @Test

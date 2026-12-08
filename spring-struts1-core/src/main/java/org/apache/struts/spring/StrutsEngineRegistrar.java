@@ -328,8 +328,8 @@ public class StrutsEngineRegistrar
     private void registerMessageSources(BeanDefinitionRegistry registry,
         ConfigurableListableBeanFactory beanFactory, ModuleConfig module) {
         String prefix = module.getPrefix();
-        boolean bootContext =
-            registry.containsBeanDefinition("strutsBootConfigurer");
+        boolean bootContext = beanFactory.getBeanNamesForType(
+            StrutsBootMode.class, true, false).length > 0;
         for (MessageResourcesConfig resourcesConfig
             : module.findMessageResourcesConfigs()) {
             String key = resourcesConfig.getKey();
