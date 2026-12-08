@@ -12,9 +12,8 @@ import java.util.Map;
  * A JavaBean representing the configuration information of an
  * <code>&lt;action&gt;</code> element from a Struts configuration file.
  *
- * <p>Ported from weblegacy/struts1 1.5.x (org.apache.struts.config.ActionConfig);
- * chain-specific and 1.4-only fields (command/catalog, populate/reset events,
- * acceptPage, dispatcher) are out of scope for phase 1.</p>
+ * <p>Ported from weblegacy/struts1 1.5.x
+ * (org.apache.struts.config.ActionConfig).</p>
  */
 public class ActionConfig extends BaseConfig {
 
@@ -28,6 +27,28 @@ public class ActionConfig extends BaseConfig {
 
     /** Boolean flag determining whether "cancel" is allowed. */
     protected boolean cancellable;
+
+    /** The commons-chain catalog of this action, if any. */
+    protected String catalog;
+
+    /** The commons-chain command of this action, if any. */
+    protected String command;
+
+    /** The fully qualified dispatcher class name, if any. */
+    protected String dispatcher;
+
+    /** The events that trigger automatic form population. */
+    protected String populate = PopulateEvent.ALL;
+
+    private String[] populateNames = {PopulateEvent.ALL};
+
+    /** The events that trigger automatic form reset. */
+    protected String reset = PopulateEvent.ALL;
+
+    private String[] resetNames = {PopulateEvent.ALL};
+
+    /** Whether one action instance serves the whole module. */
+    private boolean singleton = true;
 
     /** Has this component been completely configured? */
     protected boolean configured;
@@ -137,6 +158,70 @@ public class ActionConfig extends BaseConfig {
         throwIfConfigured();
         this.cancellable = cancellable;
         this.cancellableSet = true;
+    }
+
+    public String getCatalog() {
+        return catalog;
+    }
+
+    public void setCatalog(String catalog) {
+        throwIfConfigured();
+        this.catalog = catalog;
+    }
+
+    public String getCommand() {
+        return command;
+    }
+
+    public void setCommand(String command) {
+        throwIfConfigured();
+        this.command = command;
+    }
+
+    public String getDispatcher() {
+        return dispatcher;
+    }
+
+    public void setDispatcher(String dispatcher) {
+        throwIfConfigured();
+        this.dispatcher = dispatcher;
+    }
+
+    public String getPopulate() {
+        return populate;
+    }
+
+    public void setPopulate(String populate) {
+        throwIfConfigured();
+        this.populate = (populate == null) ? PopulateEvent.ALL : populate;
+        this.populateNames = this.populate.split(",");
+    }
+
+    public String[] getPopulateNames() {
+        return populateNames;
+    }
+
+    public String getReset() {
+        return reset;
+    }
+
+    public void setReset(String reset) {
+        throwIfConfigured();
+        this.reset = (reset == null) ? PopulateEvent.ALL : reset;
+        this.resetNames = this.reset.split(",");
+    }
+
+    public String[] getResetNames() {
+        return resetNames;
+    }
+
+    public boolean isSingleton() {
+        return singleton;
+    }
+
+    public void setSingleton(boolean singleton) {
+        throwIfConfigured();
+        this.singleton = singleton;
     }
 
     /**
@@ -488,6 +573,14 @@ public class ActionConfig extends BaseConfig {
             setCancellable(config.getCancellable());
         }
 
+        if (getCatalog() == null) {
+            setCatalog(config.getCatalog());
+        }
+
+        if (getCommand() == null) {
+            setCommand(config.getCommand());
+        }
+
         if (getForward() == null) {
             setForward(config.getForward());
         }
@@ -762,7 +855,8 @@ public class ActionConfig extends BaseConfig {
     public String toString() {
         return "ActionConfig[path=" + path + ",type=" + type + ",name=" + name
             + ",scope=" + scope + ",validate=" + validate
-            + ",forwards=" + forwards.size() + ",exceptions="
-            + exceptions.size() + "]";
+            + ",singleton=" + singleton + ",populate=" + populate
+            + ",reset=" + reset + ",forwards=" + forwards.size()
+            + ",exceptions=" + exceptions.size() + "]";
     }
 }

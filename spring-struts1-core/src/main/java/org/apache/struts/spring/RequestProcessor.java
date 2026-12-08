@@ -2,6 +2,9 @@ package org.apache.struts.spring;
 
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
@@ -18,12 +21,15 @@ import org.apache.struts.action.ActionErrors;
 import org.apache.struts.action.ActionForm;
 import org.apache.struts.action.ActionForward;
 import org.apache.struts.action.ActionMapping;
+import org.apache.struts.action.ActionMessages;
 import org.apache.struts.action.ActionServlet;
 import org.apache.struts.action.ExceptionHandler;
+import org.apache.struts.action.InvalidCancelException;
 import org.apache.struts.config.ExceptionConfig;
 import org.apache.struts.config.FormBeanConfig;
 import org.apache.struts.config.ForwardConfig;
 import org.apache.struts.config.ModuleConfig;
+import org.apache.struts.config.PopulateEvent;
 import org.apache.struts.util.ModuleUtils;
 import org.apache.struts.util.RequestUtils;
 import org.apache.struts.util.SessionFormMutexRegistry;
@@ -47,6 +53,9 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
  * {@link #init}.</p>
  */
 public class RequestProcessor implements ServletContextAware {
+
+    private static final Logger log =
+        LoggerFactory.getLogger(RequestProcessor.class);
 
     /** The compatibility facade, also the source of the application context. */
     protected ActionServlet actionServlet;
@@ -126,6 +135,7 @@ public class RequestProcessor implements ServletContextAware {
                 return;
             }
 
+            processCachedMessages(request, response);
             request = processMultipart(request);
             // Classic postback support: html:form without an action submits
             // to the URI of the current action.
@@ -138,6 +148,10 @@ public class RequestProcessor implements ServletContextAware {
             processNoCache(response, config);
             processLocale(request, config);
 
+            if (!processRoles(request, response, mapping)) {
+                return;
+            }
+
             form = processActionForm(request, mapping, config);
             processPopulate(request, mapping, form);
 
@@ -145,18 +159,14 @@ public class RequestProcessor implements ServletContextAware {
                 return;
             }
 
-            if (mapping.getForward() != null) {
-                processForwardConfig(request, response,
-                    new ActionForward(mapping.getForward()));
+            if (processForward(request, response, mapping)) {
                 return;
             }
-            if (mapping.getInclude() != null) {
-                doInclude(mapping.getInclude(), request, response);
+            if (processInclude(request, response, mapping)) {
                 return;
             }
 
-            Action action = instanceResolver.resolveAction(mapping);
-            action.setServlet(actionServlet);
+            Action action = processActionCreate(request, response, mapping);
             ActionForward forward = processActionPerform(request, response,
                 action, form, mapping);
             processForwardConfig(request, response, forward);
@@ -197,6 +207,61 @@ public class RequestProcessor implements ServletContextAware {
     protected boolean processPreprocess(HttpServletRequest request,
         HttpServletResponse response) throws Exception {
         return true;
+    }
+
+    /**
+     * Check the roles declared by the action mapping. When the user has none
+     * of them, send 403 and stop the pipeline.
+     *
+     * @return true when the request may continue
+     */
+    protected boolean processRoles(HttpServletRequest request,
+        HttpServletResponse response, ActionMapping mapping)
+        throws Exception {
+        String[] roles = mapping.getRoleNames();
+        if (roles == null || roles.length == 0) {
+            return true;
+        }
+        for (String role : roles) {
+            if (request.isUserInRole(role)) {
+                log.debug("User '{}' has role '{}', granting access",
+                    request.getRemoteUser(), role);
+                return true;
+            }
+        }
+        log.debug("User '{}' has none of the roles required by {}",
+            request.getRemoteUser(), mapping.getPath());
+        String message = actionServlet.getInternal() != null
+            ? actionServlet.getInternal().getMessage("notAuthorized",
+                mapping.getPath())
+            : "User is not authorized to access action " + mapping.getPath();
+        // Set the status directly: sendError would dispatch to the container
+        // error page, which a shared DispatcherServlet may not serve.
+        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+        response.setContentType("text/plain");
+        response.getWriter().write(message);
+        return false;
+    }
+
+    /**
+     * Remove session-cached messages that a previous page has already
+     * accessed, so they are rendered once.
+     */
+    protected void processCachedMessages(HttpServletRequest request,
+        HttpServletResponse response) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return;
+        }
+        removeAccessedMessages(session, Globals.MESSAGE_KEY);
+        removeAccessedMessages(session, Globals.ERROR_KEY);
+    }
+
+    private void removeAccessedMessages(HttpSession session, String key) {
+        Object value = session.getAttribute(key);
+        if (value instanceof ActionMessages messages && messages.isAccessed()) {
+            session.removeAttribute(key);
+        }
     }
 
     /**
@@ -304,12 +369,55 @@ public class RequestProcessor implements ServletContextAware {
         HttpSession session = request.getSession();
         synchronized (SessionFormMutexRegistry.mutexFor(session)) {
             ActionForm instance = (ActionForm) session.getAttribute(attribute);
-            if (instance == null) {
+            if (instance == null || !config.canReuse(instance)) {
                 instance = instanceResolver.resolveForm(config);
                 session.setAttribute(attribute, instance);
             }
             return instance;
         }
+    }
+
+    /**
+     * Create the action instance for the mapping. The default resolves the
+     * action through Spring and attaches the compatibility servlet.
+     */
+    protected Action processActionCreate(HttpServletRequest request,
+        HttpServletResponse response, ActionMapping mapping)
+        throws Exception {
+        Action action = instanceResolver.resolveAction(mapping);
+        action.setServlet(actionServlet);
+        return action;
+    }
+
+    /**
+     * Process a mapping-level forward.
+     *
+     * @return true when the mapping declared a forward and it was processed
+     */
+    protected boolean processForward(HttpServletRequest request,
+        HttpServletResponse response, ActionMapping mapping)
+        throws Exception {
+        if (mapping.getForward() == null) {
+            return false;
+        }
+        processForwardConfig(request, response,
+            new ActionForward(mapping.getForward()));
+        return true;
+    }
+
+    /**
+     * Process a mapping-level include.
+     *
+     * @return true when the mapping declared an include and it was processed
+     */
+    protected boolean processInclude(HttpServletRequest request,
+        HttpServletResponse response, ActionMapping mapping)
+        throws Exception {
+        if (mapping.getInclude() == null) {
+            return false;
+        }
+        doInclude(mapping.getInclude(), request, response);
+        return true;
     }
 
     /**
@@ -325,15 +433,27 @@ public class RequestProcessor implements ServletContextAware {
 
         form.setServlet(actionServlet);
 
+        // The cancel flag drives the cancel selector and validation.
+        if ((request.getParameter(Globals.CANCEL_PROPERTY) != null)
+            || (request.getParameter(Globals.CANCEL_PROPERTY_X) != null)) {
+            request.setAttribute(Globals.CANCEL_KEY, Boolean.TRUE);
+        }
+
         if (mapping.getMultipartClass() != null) {
             request.setAttribute(Globals.MULTIPART_KEY,
                 mapping.getMultipartClass());
         }
 
+        boolean reset = shouldReset(request, mapping);
+        boolean populate = shouldPopulate(request, mapping);
         if ("request".equals(mapping.getScope())) {
-            form.reset(mapping, request);
-            RequestUtils.populate(form, mapping.getPrefix(),
-                mapping.getSuffix(), request);
+            if (reset) {
+                form.reset(mapping, request);
+            }
+            if (populate) {
+                RequestUtils.populate(form, mapping.getPrefix(),
+                    mapping.getSuffix(), request);
+            }
         } else {
             // CVE-2016-1181: reset and populate (including the multipart
             // parse and handler attachment) run under the session mutex, so
@@ -341,17 +461,75 @@ public class RequestProcessor implements ServletContextAware {
             // them on the shared instance
             synchronized (SessionFormMutexRegistry.mutexFor(
                 request.getSession())) {
-                form.reset(mapping, request);
-                RequestUtils.populate(form, mapping.getPrefix(),
-                    mapping.getSuffix(), request);
+                if (reset) {
+                    form.reset(mapping, request);
+                }
+                if (populate) {
+                    RequestUtils.populate(form, mapping.getPrefix(),
+                        mapping.getSuffix(), request);
+                }
             }
         }
+    }
 
-        // Set the cancellation request attribute if appropriate
-        if ((request.getParameter(Globals.CANCEL_PROPERTY) != null)
-            || (request.getParameter(Globals.CANCEL_PROPERTY_X) != null)) {
-            request.setAttribute(Globals.CANCEL_KEY, Boolean.TRUE);
+    /**
+     * Return whether the mapping's reset selectors include the current
+     * request state.
+     */
+    protected boolean shouldReset(HttpServletRequest request,
+        ActionMapping mapping) {
+        return shouldProcess(request, mapping.getResetNames());
+    }
+
+    /**
+     * Return whether the mapping's populate selectors include the current
+     * request state.
+     */
+    protected boolean shouldPopulate(HttpServletRequest request,
+        ActionMapping mapping) {
+        return shouldProcess(request, mapping.getPopulateNames());
+    }
+
+    /**
+     * Apply the reference all/none/request/forward/include/chain/cancel
+     * selector rules.
+     */
+    protected boolean shouldProcess(HttpServletRequest request,
+        String[] events) {
+        if (events == null || events.length == 0) {
+            return true;
         }
+        if (events.length == 1) {
+            if (PopulateEvent.ALL.equals(events[0])) {
+                return true;
+            }
+            if (PopulateEvent.NONE.equals(events[0])) {
+                return false;
+            }
+        }
+        boolean forwarded = RequestUtils.isRequestForwarded(request);
+        boolean included = RequestUtils.isRequestIncluded(request);
+        for (String event : events) {
+            if (PopulateEvent.FORWARD.equals(event) && forwarded) {
+                return true;
+            }
+            if (PopulateEvent.INCLUDE.equals(event) && included) {
+                return true;
+            }
+            if (PopulateEvent.CHAIN.equals(event)
+                && RequestUtils.isRequestChained(request)) {
+                return true;
+            }
+            if (PopulateEvent.CANCEL.equals(event)
+                && request.getAttribute(Globals.CANCEL_KEY) != null) {
+                return true;
+            }
+            if (PopulateEvent.REQUEST.equals(event)
+                && !forwarded && !included) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -368,6 +546,14 @@ public class RequestProcessor implements ServletContextAware {
         throws Exception {
         if (!mapping.getValidate() || form == null) {
             return false;
+        }
+        if (request.getAttribute(Globals.CANCEL_KEY) != null) {
+            if (mapping.getCancellable()) {
+                log.debug("Cancelled transaction, skipping validation");
+                return false;
+            }
+            request.removeAttribute(Globals.CANCEL_KEY);
+            throw new InvalidCancelException();
         }
         ActionErrors errors = form.validate(mapping, request);
         if (errors == null || errors.isEmpty()) {

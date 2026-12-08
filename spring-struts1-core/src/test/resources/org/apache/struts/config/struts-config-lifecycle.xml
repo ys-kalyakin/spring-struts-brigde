@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE struts-config PUBLIC
+          "-//Apache Software Foundation//DTD Struts Configuration 1.4//EN"
+          "http://struts.apache.org/dtds/struts-config_1_4.dtd">
+
+<struts-config>
+    <action-mappings>
+        <action path="/Lifecycle"
+                type="org.apache.struts.fixtures.FixtureAction"
+                singleton="false"
+                populate="request,forward"
+                reset="cancel"
+                dispatcher="com.example.CustomDispatcher"
+                catalog="struts"
+                command="servlet-standard"/>
+    </action-mappings>
+</struts-config>

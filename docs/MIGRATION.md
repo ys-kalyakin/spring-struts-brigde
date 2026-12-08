@@ -128,6 +128,17 @@ per request (form state is not shared). `struts-config.xml` remains the
 source of mappings, forms, forwards and message-resources — the annotations
 make the classes Spring beans, they do not replace the configuration.
 
+## Action instance scope
+
+`<action singleton="true">` (the default) reuses one action instance per
+module. `<action singleton="false">` creates a fresh action instance for
+every request; the instance is still created through Spring, so constructor
+and field injection and bean post-processors apply. The mapping's flag wins
+over an explicitly registered singleton bean: if the same action class is
+also a Spring singleton, the non-singleton mapping deliberately receives a
+fresh instance instead of that bean. Keep the action stateless either way;
+classic actions were shared between requests.
+
 ## Common adjustments
 
 - **JSP compilation.** For executable mode add `tomcat-embed-jasper`
@@ -176,6 +187,39 @@ the lifetime. The auto-registered beans and `@StrutsForm` classes are
 prototype already — the failure can only be caused by an explicit user
 definition.
 
+## Cancel handling
+
+The cancel parameter (`org.apache.struts.action.CANCEL` or the
+`html:cancel` variant) skips form validation only when the mapping declares
+`cancellable="true"`. A cancel request on a mapping without that attribute
+raises `org.apache.struts.action.InvalidCancelException`; the action does
+not run unless a declared `<exception>` handler for that exception handles
+it. Ordinary requests validate normally. This is the safe opt-in rule
+described in the [security notes](security.md#cancel-handling), not the
+historical unconditional validation bypass.
+
+## Selective populate and reset
+
+The `<action>` attributes `populate` and `reset` control whether the form is
+populated from the request and reset before population. Both default to
+`all`, which keeps the classic behavior. The value is a comma-separated list
+of event names:
+
+| Event | Applies when |
+|---|---|
+| `all` | always |
+| `none` | never |
+| `request` | an ordinary client request (not forwarded or included) |
+| `forward` | the request reached the action through a forward |
+| `include` | the request reached the action through an include |
+| `chain` | the request was forwarded from another action |
+| `cancel` | the cancel parameter is present |
+
+For example, `<action path="/Save" populate="request" reset="request">`
+resets and populates only on a direct submit, not when another action
+forwards to `/Save`. The selectors apply to both request- and session-scoped
+forms; the session form mutex window is unchanged.
+
 ## Functional limitations
 
 The engine implements the classic `<controller>` configuration partially.
@@ -193,6 +237,18 @@ silently skipping the configured logic.
 tiles-forward behavior natively. Every other controller setting — the
 multipart limits, `locale`, `contentType`, `nocache`, the forward/page
 patterns — is honored.
+
+Action mappings have the same fail-fast policy for settings the engine
+cannot honor:
+
+| `<action>` setting | Treatment | Why |
+|---|---|---|
+| `catalog` / `command` other than the classic defaults (`struts` / `servlet-standard`) | **startup error** | commons-chain configuration has no meaning on the engine |
+| `dispatcher` | **startup error** | the public dispatcher API is not implemented yet; remove the attribute to use the built-in dispatch behavior |
+
+The error names the property, the value, the action path and the module, so
+the offending mapping is immediately identifiable. The lifecycle attributes
+`singleton`, `populate` and `reset` are implemented (see the sections above).
 
 ## Custom request processors
 
@@ -246,10 +302,18 @@ The engine exposes these hooks, in pipeline order:
 
 - `processPreprocess` — before every other stage; return `false` when the
   response is complete and the rest of the pipeline must be skipped.
+- `processCachedMessages` — removes session messages a previous page has
+  already accessed.
 - `processMultipart`, `processContent`, `processNoCache`, `processLocale` —
   request preparation.
+- `processRoles` — checks the mapping's `roles`; return `false` after
+  sending 403 to stop the pipeline.
 - `processActionForm`, `processPopulate`, `processValidate` — form lifecycle;
   `processValidate` returning `true` stops the pipeline.
+- `processForward`, `processInclude` — mapping-level forward/include; return
+  `true` when the mapping declared one and it was processed.
+- `processActionCreate` — creates the action instance; the default resolves
+  it through Spring and attaches the compatibility servlet.
 - `processActionPerform` — invokes the action and returns its forward.
 - `processForwardConfig` — forward or redirect, including Tiles definitions
   resolved through `DefinitionForwardResolver` beans.
@@ -264,10 +328,10 @@ concurrently: implementations must be stateless or thread-safe.
 Porting a classic processor is a source change, not just a dependency swap:
 change the superclass to `org.apache.struts.spring.RequestProcessor`, adjust
 the hook signatures to the engine's parameters, and keep `processorClass`
-pointing at the ported class. The classic-only API (`processRoles`,
-`processPath`, module-relative forward helpers and commons-chain
-integration) is not part of the engine; keep that logic in a servlet filter,
-a Spring MVC interceptor, or an overridden hook. Spring MVC interceptors
+pointing at the ported class. The classic-only API (`processPath`,
+module-relative forward helpers and commons-chain integration) is not part
+of the engine; keep that logic in a servlet filter, a Spring MVC
+interceptor, or an overridden hook. Spring MVC interceptors
 registered through `WebMvcConfigurer.addInterceptors` (and
 `MappedInterceptor` beans) run for action requests too, and their path
 patterns are honored; an interceptor that must not see action traffic should

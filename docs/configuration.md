@@ -73,6 +73,13 @@ When `spring.struts1.request-processor` is set, it becomes the default
 or empty. A module that declares a custom class (including
 `TilesRequestProcessor`) keeps its own value.
 
-The available hooks, their order, and the steps for porting a classic
-`RequestProcessor` subclass are described in the
-[migration guide](MIGRATION.md#custom-request-processors).
+The base class exposes the classic lifecycle hooks, in pipeline order:
+`processPreprocess`, `processCachedMessages`, `processMultipart`,
+`processContent`, `processNoCache`, `processLocale`, `processRoles`,
+`processActionForm`, `processPopulate`, `processValidate`, `processForward`,
+`processInclude`, `processActionCreate`, `processActionPerform`,
+`processForwardConfig`, `processException`. The role, cached-message,
+forward/include and action-creation hooks are new in this engine and let a
+classic processor subclass keep its authorization, message-cleanup and
+instance-creation logic. The full order and porting steps are described in
+the [migration guide](MIGRATION.md#custom-request-processors).

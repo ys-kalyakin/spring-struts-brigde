@@ -130,6 +130,40 @@ class ActionServletConfigTest {
     }
 
     @Test
+    void unsupportedActionCommandFailsStartupWithPropertyAndPath() {
+        MockServletContext sc = servletContextWithConfigs(
+            "struts-config-action-command.xml");
+        Exception e = assertThrows(Exception.class,
+            () -> initServlet(
+                "/WEB-INF/struts-config-action-command.xml", sc));
+        String message = e.getMessage();
+        assertTrue(message.contains("command"),
+            "Error must name the property: " + message);
+        assertTrue(message.contains("custom-chain"),
+            "Error must name the offending value: " + message);
+        assertTrue(message.contains("/Bad"),
+            "Error must name the action path: " + message);
+        assertTrue(message.contains("The default module"),
+            "Error must name the module: " + message);
+    }
+
+    @Test
+    void unsupportedActionDispatcherFailsStartupWithPropertyAndPath() {
+        MockServletContext sc = servletContextWithConfigs(
+            "struts-config-action-dispatcher.xml");
+        Exception e = assertThrows(Exception.class,
+            () -> initServlet(
+                "/WEB-INF/struts-config-action-dispatcher.xml", sc));
+        String message = e.getMessage();
+        assertTrue(message.contains("dispatcher"),
+            "Error must name the property: " + message);
+        assertTrue(message.contains("com.example.CustomDispatcher"),
+            "Error must name the offending value: " + message);
+        assertTrue(message.contains("/Bad"),
+            "Error must name the action path: " + message);
+    }
+
+    @Test
     void pluginInitializedWithPropertiesAndDestroy() throws Exception {
         MockServletContext sc = servletContextWithConfigs(
             "struts-config-a.xml");

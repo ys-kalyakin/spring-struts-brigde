@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.apache.struts.action.ActionForward;
 import org.apache.struts.action.ActionMapping;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -32,6 +33,24 @@ class ConfigRuleSetParsingTest {
         digester.addRuleSet(new ConfigRuleSet());
         digester.parse(url);
         return config;
+    }
+
+    @Test
+    void parsesActionLifecycleAttributes() throws Exception {
+        ModuleConfig config = parse(
+            "/org/apache/struts/config/struts-config-lifecycle.xml");
+        ActionConfig action = config.findActionConfig("/Lifecycle");
+
+        assertNotNull(action);
+        assertFalse(action.isSingleton());
+        assertEquals("request,forward", action.getPopulate());
+        assertArrayEquals(new String[] {"request", "forward"},
+            action.getPopulateNames());
+        assertEquals("cancel", action.getReset());
+        assertArrayEquals(new String[] {"cancel"}, action.getResetNames());
+        assertEquals("com.example.CustomDispatcher", action.getDispatcher());
+        assertEquals("struts", action.getCatalog());
+        assertEquals("servlet-standard", action.getCommand());
     }
 
     @Test

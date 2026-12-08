@@ -19,6 +19,7 @@ import org.springframework.context.ApplicationContextAware;
 
 import org.apache.struts.Globals;
 import org.apache.struts.config.ActionConfig;
+import org.apache.struts.config.ActionConfigValidator;
 import org.apache.struts.config.ControllerConfig;
 import org.apache.struts.config.ControllerConfigValidator;
 import org.apache.struts.config.ExceptionConfig;
@@ -30,6 +31,7 @@ import org.apache.struts.config.ModuleConfig;
 import org.apache.struts.config.ModuleConfigFactory;
 import org.apache.struts.config.PlugInConfig;
 import org.apache.struts.config.StrutsConfigParser;
+import org.apache.struts.config.UnsupportedActionConfigException;
 import org.apache.struts.config.UnsupportedControllerConfigException;
 import org.apache.struts.spring.EnvironmentServletConfig;
 import org.apache.struts.util.MessageResources;
@@ -281,6 +283,7 @@ public class ActionServlet extends HttpServlet
 
         applyDefaultProcessorClass(mconfig);
         validateControllerConfig(mconfig);
+        validateActionConfig(mconfig);
 
         // Process config inheritance ("extends") before freezing: form
         // beans, then global forwards/exceptions, then actions (whose local
@@ -340,6 +343,19 @@ public class ActionServlet extends HttpServlet
         try {
             ControllerConfigValidator.validate(mconfig);
         } catch (UnsupportedControllerConfigException e) {
+            throw new ServletException(e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Validate action-level configuration against the behavior this engine
+     * implements, failing startup for silently unsupported settings.
+     */
+    protected void validateActionConfig(ModuleConfig mconfig)
+        throws ServletException {
+        try {
+            ActionConfigValidator.validate(mconfig);
+        } catch (UnsupportedActionConfigException e) {
             throw new ServletException(e.getMessage(), e);
         }
     }

@@ -761,4 +761,29 @@ public class RequestUtils {
         return (String) servlet.getServletContext()
             .getAttribute(org.apache.struts.Globals.SERVLET_KEY);
     }
+
+    /**
+     * Determine whether the current request is a forwarded request.
+     */
+    public static boolean isRequestForwarded(HttpServletRequest request) {
+        return request.getAttribute(
+            "jakarta.servlet.forward.request_uri") != null;
+    }
+
+    /**
+     * Determine whether the current request is an included request.
+     */
+    public static boolean isRequestIncluded(HttpServletRequest request) {
+        return request.getAttribute(
+            "jakarta.servlet.include.request_uri") != null;
+    }
+
+    /**
+     * Determine whether the current request was forwarded from another
+     * action.
+     */
+    public static boolean isRequestChained(HttpServletRequest request) {
+        return request.getAttribute(org.apache.struts.Globals.CHAIN_KEY)
+            != null;
+    }
 }

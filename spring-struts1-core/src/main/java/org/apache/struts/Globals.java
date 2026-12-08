@@ -60,6 +60,14 @@ public class Globals implements Serializable {
         "org.apache.struts.globals.ORIGINAL_URI_KEY";
 
     /**
+     * The request attribute under which we store that the current request
+     * was forwarded from another action.
+     *
+     * @since Struts 1.4
+     */
+    public static final String CHAIN_KEY = "org.apache.struts.action.CHAIN";
+
+    /**
      * The request attributes key under which your action should store an
      * <code>org.apache.struts.action.ActionErrors</code> object.
      */

@@ -5,7 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.apache.commons.beanutils.DynaBean;
+
 import org.apache.struts.action.ActionForm;
+import org.apache.struts.validator.BeanValidatorForm;
 
 /**
  * A JavaBean representing the configuration information of a
@@ -250,6 +253,45 @@ public class FormBeanConfig extends BaseConfig {
         try {
             return org.apache.struts.action.DynaActionForm.class
                 .isAssignableFrom(formBeanClass());
+        } catch (IllegalStateException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Return whether the configured form is dynamic (classic
+     * <code>getDynamic</code> accessor).
+     */
+    public boolean getDynamic() {
+        return isDynamic();
+    }
+
+    /**
+     * Return true when an existing form instance can be reused for this
+     * configuration.
+     */
+    public boolean canReuse(ActionForm form) {
+        if (form == null) {
+            return false;
+        }
+        if (isDynamic()) {
+            if (!(form instanceof DynaBean)) {
+                return false;
+            }
+            String className = ((DynaBean) form).getDynaClass().getName();
+            return getName().equals(className);
+        }
+
+        Class<?> formClass = form.getClass();
+        if (form instanceof BeanValidatorForm validatorForm) {
+            if (validatorForm.getInstance() instanceof DynaBean) {
+                return getName().equals(
+                    validatorForm.getStrutsConfigFormName());
+            }
+            formClass = validatorForm.getInstance().getClass();
+        }
+        try {
+            return formBeanClass().isAssignableFrom(formClass);
         } catch (IllegalStateException e) {
             return false;
         }

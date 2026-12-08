@@ -6,12 +6,19 @@ import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.core.Ordered;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.web.context.support.GenericWebApplicationContext;
 
+import org.apache.struts.Globals;
+import org.apache.struts.action.ActionMapping;
 import org.apache.struts.action.ActionServlet;
+import org.apache.struts.config.ModuleConfig;
+import org.apache.struts.config.ModuleConfigFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -74,5 +81,51 @@ class StrutsHandlerMappingTest {
         mapping.setOrder(Ordered.LOWEST_PRECEDENCE);
 
         assertEquals(Ordered.LOWEST_PRECEDENCE, mapping.getOrder());
+    }
+
+    private StrutsHandlerMapping mappingWith(ModuleConfig module)
+        throws Exception {
+        GenericWebApplicationContext context =
+            new GenericWebApplicationContext();
+        MockServletContext servletContext = new MockServletContext();
+        context.setServletContext(servletContext);
+        servletContext.setAttribute(Globals.MODULE_KEY, module);
+        servletContext.setAttribute(Globals.MODULE_PREFIXES_KEY,
+            new String[0]);
+        context.refresh();
+        StrutsHandlerMapping mapping =
+            new StrutsHandlerMapping(new ActionServlet());
+        mapping.setApplicationContext(context);
+        mapping.setServletContext(servletContext);
+        mapping.setServletMapping("*.do");
+        mapping.initApplicationContext();
+        return mapping;
+    }
+
+    @Test
+    void unknownMappingHandlesUnmatchedPath() throws Exception {
+        ModuleConfig module = ModuleConfigFactory.createFactory()
+            .createModuleConfig("");
+        ActionMapping fallback = new ActionMapping();
+        fallback.setPath("/fallback");
+        fallback.setUnknown(true);
+        module.addActionConfig(fallback);
+
+        StrutsHandlerMapping mapping = mappingWith(module);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServletPath("/anything.do");
+
+        assertSame(fallback, mapping.getHandlerInternal(request));
+    }
+
+    @Test
+    void noUnknownMappingLeavesUnmatchedPathUnhandled() throws Exception {
+        ModuleConfig module = ModuleConfigFactory.createFactory()
+            .createModuleConfig("");
+        StrutsHandlerMapping mapping = mappingWith(module);
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setServletPath("/anything.do");
+
+        assertNull(mapping.getHandlerInternal(request));
     }
 }

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE struts-config PUBLIC
+          "-//Apache Software Foundation//DTD Struts Configuration 1.4//EN"
+          "http://struts.apache.org/dtds/struts-config_1_4.dtd">
+
+<struts-config>
+
+    <form-beans>
+        <form-bean name="lifecycleForm" type="demo.LifecycleForm"/>
+    </form-beans>
+
+    <action-mappings>
+        <action path="/instance"
+                type="demo.LifecycleAction"
+                parameter="instance"
+                singleton="false"/>
+
+        <action path="/unknown"
+                type="demo.LifecycleAction"
+                parameter="unknown"
+                unknown="true"/>
+
+        <action path="/admin"
+                type="demo.LifecycleAction"
+                parameter="admin"
+                roles="admin"/>
+
+        <action path="/cancel"
+                type="demo.LifecycleAction"
+                parameter="cancel"
+                name="lifecycleForm"
+                scope="request"
+                validate="true"
+                cancellable="true"/>
+
+        <action path="/cancelDenied"
+                type="demo.LifecycleAction"
+                parameter="cancel"
+                name="lifecycleForm"
+                scope="request"
+                validate="true"/>
+
+        <action path="/populateNone"
+                type="demo.LifecycleAction"
+                parameter="populate"
+                name="lifecycleForm"
+                scope="request"
+                validate="false"
+                populate="none"
+                reset="none"/>
+
+        <action path="/populateAll"
+                type="demo.LifecycleAction"
+                parameter="populate"
+                name="lifecycleForm"
+                scope="request"
+                validate="false"
+                populate="all"
+                reset="all"/>
+    </action-mappings>
+
+</struts-config>

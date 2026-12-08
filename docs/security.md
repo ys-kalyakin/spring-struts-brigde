@@ -10,7 +10,7 @@ that remain the application's responsibility.
 | CVE | Class | Status in this engine |
 |---|---|---|
 | CVE-2005-3745 | XSS via the query string in error messages | Not reproduced — request data never enters framework error messages; URIs reach output only through filtered tags |
-| CVE-2006-1546 | Validation bypass via the cancel parameter | Not reproduced — validation never short-circuits on a cancel parameter |
+| CVE-2006-1546 | Validation bypass via the cancel parameter | Not reproduced — validation skips only for a mapping that explicitly declares `cancellable="true"`; a cancel on any other mapping raises `InvalidCancelException` |
 | CVE-2006-1547 | DoS through the `multipartRequestHandler` property | Closed — the reserved-name rule rejects it before any resolution |
 | CVE-2006-1548 | XSS through the dispatch parameter name in error messages | Not reproduced — request data goes to logs only; thrown messages carry configuration values |
 | CVE-2014-0114 | ClassLoader traversal via `class.classLoader...` form parameters | Closed — two independent name filters plus populate-level guard, pinned by tests |
@@ -21,6 +21,17 @@ Deliberate deviations from the reference behavior are limited to the
 reserved-name rule (five property names are never assignable from a request)
 and the class-conversion refusal (a `Class`-typed form property is a populate
 error — request data cannot trigger class loading).
+
+## Cancel handling
+
+A request carrying the cancel parameter skips form validation only when the
+action mapping declares `cancellable="true"`. On every other mapping the
+engine removes the cancel flag and throws
+`org.apache.struts.action.InvalidCancelException` from `processValidate`;
+the action is not invoked unless a declared exception handler for that
+exception handles it. This restores the classic opt-in contract without
+reopening CVE-2006-1546: request data alone can never bypass validation.
+Ordinary requests (without the cancel parameter) validate as before.
 
 ## Session-form concurrency
 

@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import org.apache.struts.Globals;
+import org.apache.struts.config.ActionConfig;
 import org.apache.struts.config.MessageResourcesConfig;
 import org.apache.struts.config.ModuleConfig;
 
@@ -148,6 +149,22 @@ public class ModuleUtils {
      */
     public String[] getModulePrefixes(ServletContext context) {
         return (String[]) context.getAttribute(Globals.MODULE_PREFIXES_KEY);
+    }
+
+    /**
+     * Return the first action mapping of the module marked
+     * <code>unknown="true"</code>, or <code>null</code> when none exists.
+     */
+    public static ActionConfig findUnknownAction(ModuleConfig moduleConfig) {
+        if (moduleConfig == null) {
+            return null;
+        }
+        for (ActionConfig config : moduleConfig.findActionConfigs()) {
+            if (config.getUnknown()) {
+                return config;
+            }
+        }
+        return null;
     }
 
     /**

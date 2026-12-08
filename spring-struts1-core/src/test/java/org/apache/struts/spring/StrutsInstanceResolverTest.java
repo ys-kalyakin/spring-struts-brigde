@@ -7,6 +7,7 @@ import org.apache.commons.beanutils.DynaBean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.BeanDefinitionBuilder;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
@@ -22,6 +23,7 @@ import org.apache.struts.config.FormPropertyConfig;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -101,6 +103,38 @@ class StrutsInstanceResolverTest {
         }
     }
 
+    static class Dependency {
+    }
+
+    public static class DependentAction extends
+        org.apache.struts.action.Action {
+
+        @Autowired
+        Dependency dependency;
+
+        @Override
+        public org.apache.struts.action.ActionForward execute(
+            org.apache.struts.action.ActionMapping mapping,
+            org.apache.struts.action.ActionForm form,
+            jakarta.servlet.http.HttpServletRequest request,
+            jakarta.servlet.http.HttpServletResponse response) {
+            return null;
+        }
+    }
+
+    @Configuration
+    static class DependentCtx {
+        @Bean
+        public Dependency dependency() {
+            return new Dependency();
+        }
+
+        @Bean
+        public DependentAction dependentAction() {
+            return new DependentAction();
+        }
+    }
+
     private AnnotationConfigApplicationContext context;
 
     private StrutsInstanceResolver resolver;
@@ -174,6 +208,24 @@ class StrutsInstanceResolverTest {
             actionConfig(UnregisteredAction.class));
         assertNotSame(first, second,
             "The defensive fallback creates through Spring without a cache");
+    }
+
+    @Test
+    void nonSingletonMappingCreatesFreshSpringProcessedAction()
+        throws Exception {
+        context.register(DependentCtx.class);
+        refresh();
+        ActionConfig config = actionConfig(DependentAction.class);
+        config.setSingleton(false);
+
+        Action first = resolver.resolveAction(config);
+        Action second = resolver.resolveAction(config);
+
+        assertNotSame(first, second,
+            "singleton=false must create an action per request");
+        assertNotNull(((DependentAction) first).dependency,
+            "Per-request actions must still receive Spring dependencies");
+        assertNotNull(((DependentAction) second).dependency);
     }
 
     @Test

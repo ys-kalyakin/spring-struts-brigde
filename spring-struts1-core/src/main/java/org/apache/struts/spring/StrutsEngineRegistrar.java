@@ -29,11 +29,13 @@ import org.apache.struts.Globals;
 import org.apache.struts.action.Action;
 import org.apache.struts.action.ActionForm;
 import org.apache.struts.action.DynaActionForm;
+import org.apache.struts.config.ActionConfigValidator;
 import org.apache.struts.config.ControllerConfigValidator;
 import org.apache.struts.config.MessageResourcesConfig;
 import org.apache.struts.config.ModuleConfig;
 import org.apache.struts.config.ModuleConfigFactory;
 import org.apache.struts.config.StrutsConfigParser;
+import org.apache.struts.config.UnsupportedActionConfigException;
 import org.apache.struts.config.UnsupportedControllerConfigException;
 
 /**
@@ -209,7 +211,9 @@ public class StrutsEngineRegistrar
         }
         try {
             ControllerConfigValidator.validate(module);
-        } catch (UnsupportedControllerConfigException e) {
+            ActionConfigValidator.validate(module);
+        } catch (UnsupportedControllerConfigException
+                | UnsupportedActionConfigException e) {
             throw new IllegalStateException(e.getMessage(), e);
         }
         modules.put(prefix, module);

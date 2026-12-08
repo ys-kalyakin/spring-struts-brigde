@@ -67,6 +67,11 @@ public class StrutsInstanceResolver implements ApplicationContextAware {
                 + config.getPath() + " declares no type");
         }
         Class<?> clazz = loadClass(type);
+        if (!config.isSingleton()) {
+            return (Action) applicationContext.getAutowireCapableBeanFactory()
+                .createBean(clazz, AutowireCapableBeanFactory.AUTOWIRE_NO,
+                    false);
+        }
         String[] names = beanNamesForType(type, clazz);
         if (names.length == 1) {
             return applicationContext.getBean(names[0], Action.class);

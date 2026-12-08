@@ -152,6 +152,19 @@ public abstract class Action {
     }
 
     /**
+     * Save the specified messages keys into the appropriate session
+     * attribute for use by the html:messages tag. Null or empty messages
+     * remove any existing session attribute.
+     */
+    protected void saveMessages(HttpSession session, ActionMessages messages) {
+        if (messages == null || messages.isEmpty()) {
+            session.removeAttribute(Globals.MESSAGE_KEY);
+            return;
+        }
+        session.setAttribute(Globals.MESSAGE_KEY, messages);
+    }
+
+    /**
      * Return the user's currently selected <code>Locale</code>, preferring
      * the session attribute named by {@link Globals#LOCALE_KEY} and falling
      * back to the request locale.

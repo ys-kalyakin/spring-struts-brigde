@@ -196,6 +196,9 @@ public class StrutsHandlerMapping extends AbstractHandlerMapping {
         }
 
         ActionConfig config = moduleConfig.findActionConfig(actionPath);
+        if (config == null) {
+            config = ModuleUtils.findUnknownAction(moduleConfig);
+        }
         if (log.isDebugEnabled()) {
             log.debug("Routing path={} actionPath={} module={} config={}",
                 path, actionPath, moduleConfig.getPrefix(),
