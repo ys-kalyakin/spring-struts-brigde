@@ -2,40 +2,32 @@ package org.apache.struts.action;
 
 import java.io.Serializable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 
 /**
  * A class that encapsulates messages. Messages can be either global or they
  * are specific to a particular bean property.
  *
- * <p>Ported from weblegacy/struts1 1.5.x (org.apache.struts.action.ActionMessages).</p>
+ * <p>Ported from weblegacy/struts1 1.5.x
+ * (org.apache.struts.action.ActionMessages).</p>
  */
 public class ActionMessages implements Serializable {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = -4363118850236216381L;
+
+    private static final Comparator<ActionMessageItem> ACTION_ITEM_COMPARATOR =
+        (first, second) -> first.getOrder() - second.getOrder();
 
     /**
-     * The "property name" marker to use for global messages, as opposed to
-     * those related to a specific bean property.
+     * The "property name" marker to use for global messages.
      */
     public static final String GLOBAL_MESSAGE =
         "org.apache.struts.action.GLOBAL_MESSAGE";
-
-    /**
-     * The accumulated set of <code>ActionMessage</code> objects (represented
-     * as an ArrayList) for each property, keyed by property name.
-     */
-    protected Map<String, List<ActionMessage>> messages =
-        new HashMap<>();
-
-    /**
-     * The current number of this component being used?
-     */
-    protected int count = 0;
 
     /**
      * Have the messages been retrieved from this object?
@@ -43,23 +35,56 @@ public class ActionMessages implements Serializable {
     protected boolean accessed = false;
 
     /**
-     * Add a message to the set of messages for the specified property.
+     * The accumulated messages for each property, keyed by property name.
      */
-    public void add(String property, ActionMessage message) {
-        List<ActionMessage> list = messages.computeIfAbsent(property,
-            k -> Collections.synchronizedList(new ArrayList<>()));
-        list.add(message);
-        count++;
+    protected HashMap<String, ActionMessageItem> messages = new HashMap<>();
+
+    /**
+     * The current property order counter.
+     */
+    protected int iCount = 0;
+
+    public ActionMessages() {
+        super();
     }
 
     /**
-     * Adds the messages from the given <code>ActionMessages</code> object to
-     * this set of messages.
+     * Create a copy initialized with the given messages.
      */
-    public void add(ActionMessages messages) {
-        for (String property : messages.messages.keySet()) {
-            for (ActionMessage message : messages.messages.get(property)) {
-                add(property, message);
+    public ActionMessages(ActionMessages messages) {
+        super();
+        this.add(messages);
+    }
+
+    /**
+     * Add a message to the set of messages for the specified property.
+     */
+    public void add(String property, ActionMessage message) {
+        ActionMessageItem item = messages.get(property);
+        List<ActionMessage> list;
+        if (item == null) {
+            list = new ArrayList<>();
+            item = new ActionMessageItem(list, iCount++, property);
+            messages.put(property, item);
+        } else {
+            list = item.getList();
+        }
+        list.add(message);
+    }
+
+    /**
+     * Add all messages from the given collection.
+     */
+    public void add(ActionMessages actionMessages) {
+        if (actionMessages == null) {
+            return;
+        }
+        Iterator<String> props = actionMessages.properties();
+        while (props.hasNext()) {
+            String property = props.next();
+            Iterator<ActionMessage> msgs = actionMessages.get(property);
+            while (msgs.hasNext()) {
+                this.add(property, msgs.next());
             }
         }
     }
@@ -69,73 +94,139 @@ public class ActionMessages implements Serializable {
      */
     public void clear() {
         messages.clear();
-        count = 0;
         accessed = false;
     }
 
     /**
-     * Return the set of all recorded messages, regardless of property.
-     */
-    public Iterator<ActionMessage> get() {
-        accessed = true;
-        List<ActionMessage> all = new ArrayList<>(count);
-        for (List<ActionMessage> list : messages.values()) {
-            all.addAll(list);
-        }
-        return all.iterator();
-    }
-
-    /**
-     * Return the set of messages related to a specific property.
-     */
-    public Iterator<ActionMessage> get(String property) {
-        accessed = true;
-        List<ActionMessage> list = messages.get(property);
-        return (list == null) ? Collections.<ActionMessage>emptyList()
-            .iterator() : list.iterator();
-    }
-
-    /**
-     * Return <code>true</code> if there are no messages recorded in this
-     * collection.
+     * Return true when no messages are recorded.
      */
     public boolean isEmpty() {
-        return count == 0;
+        return messages.isEmpty();
     }
 
     /**
-     * Return the set of property names for which at least one message has
-     * been recorded.
+     * Return all recorded messages, ordered by the initial property order.
      */
-    public Iterator<String> properties() {
-        accessed = true;
-        return new ArrayList<>(messages.keySet()).iterator();
+    public Iterator<ActionMessage> get() {
+        this.accessed = true;
+        if (messages.isEmpty()) {
+            return Collections.emptyListIterator();
+        }
+        ActionMessageItem[] items =
+            messages.values().toArray(new ActionMessageItem[0]);
+        Arrays.sort(items, ACTION_ITEM_COMPARATOR);
+        ArrayList<ActionMessage> results = new ArrayList<>();
+        for (ActionMessageItem item : items) {
+            results.addAll(item.getList());
+        }
+        return results.iterator();
     }
 
     /**
-     * Return the number of messages recorded for all properties.
+     * Return the messages for a specific property.
      */
-    public int size() {
-        return count;
+    public Iterator<ActionMessage> get(String property) {
+        this.accessed = true;
+        ActionMessageItem item = messages.get(property);
+        return (item == null) ? Collections.emptyListIterator()
+            : item.getList().iterator();
     }
 
     /**
-     * Return the number of messages associated with the specified property.
-     */
-    public int size(String property) {
-        List<ActionMessage> list = messages.get(property);
-        return (list == null) ? 0 : list.size();
-    }
-
-    /**
-     * Indicates if the messages have been accessed.
+     * Return true when the messages have been accessed.
      */
     public boolean isAccessed() {
         return accessed;
     }
 
+    /**
+     * Return the property names, ordered by their initial addition.
+     */
+    public Iterator<String> properties() {
+        if (messages.isEmpty()) {
+            return Collections.emptyListIterator();
+        }
+        ActionMessageItem[] items =
+            messages.values().toArray(new ActionMessageItem[0]);
+        Arrays.sort(items, ACTION_ITEM_COMPARATOR);
+        ArrayList<String> results = new ArrayList<>(items.length);
+        for (ActionMessageItem item : items) {
+            results.add(item.getProperty());
+        }
+        return results.iterator();
+    }
+
+    /**
+     * Return the number of messages for all properties.
+     */
+    public int size() {
+        int total = 0;
+        for (ActionMessageItem item : messages.values()) {
+            total += item.getList().size();
+        }
+        return total;
+    }
+
+    /**
+     * Return the number of messages for the specified property.
+     */
+    public int size(String property) {
+        ActionMessageItem item = messages.get(property);
+        return (item == null) ? 0 : item.getList().size();
+    }
+
     @Override
     public String toString() {
-        return "ActionMessages[count=" + count + "]";
+        return messages.toString();
+    }
+
+    /**
+     * A set of messages associated with a property and its addition order.
+     */
+    protected class ActionMessageItem implements Serializable {
+
+        private static final long serialVersionUID = 6569527708054508739L;
+
+        protected List<ActionMessage> list;
+
+        protected int iOrder;
+
+        protected String property;
+
+        public ActionMessageItem(List<ActionMessage> list, int iOrder,
+            String property) {
+            this.list = list;
+            this.iOrder = iOrder;
+            this.property = property;
+        }
+
+        public List<ActionMessage> getList() {
+            return list;
+        }
+
+        public void setList(List<ActionMessage> list) {
+            this.list = list;
+        }
+
+        public int getOrder() {
+            return iOrder;
+        }
+
+        public void setOrder(int iOrder) {
+            this.iOrder = iOrder;
+        }
+
+        public String getProperty() {
+            return property;
+        }
+
+        public void setProperty(String property) {
+            this.property = property;
+        }
+
+        @Override
+        public String toString() {
+            return list.toString();
+        }
     }
 }

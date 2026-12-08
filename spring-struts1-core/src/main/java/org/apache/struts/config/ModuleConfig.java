@@ -52,6 +52,8 @@ public interface ModuleConfig extends Serializable {
 
     void removeForwardConfig(ForwardConfig config);
 
+    void removeMessageResourcesConfig(MessageResourcesConfig config);
+
     ActionConfig findActionConfig(String path);
 
     /**

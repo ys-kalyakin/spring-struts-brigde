@@ -38,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class StrutsInstanceResolverTest {
 
-    static class UnregisteredAction extends org.apache.struts.action.Action {
+    public static class UnregisteredAction extends
+        org.apache.struts.action.Action {
         @Override
         public org.apache.struts.action.ActionForward execute(
             org.apache.struts.action.ActionMapping mapping,
@@ -50,6 +51,9 @@ class StrutsInstanceResolverTest {
     }
 
     public static class UnregisteredForm extends ActionForm {
+    }
+
+    public static class SimpleProcessor extends RequestProcessor {
     }
 
     public static class LifecycleAction extends
@@ -226,6 +230,18 @@ class StrutsInstanceResolverTest {
         assertNotNull(((DependentAction) first).dependency,
             "Per-request actions must still receive Spring dependencies");
         assertNotNull(((DependentAction) second).dependency);
+    }
+
+    @Test
+    void noContextFallbackCreatesPlainInstances() throws Exception {
+        StrutsInstanceResolver plain = new StrutsInstanceResolver();
+
+        assertInstanceOf(UnregisteredAction.class,
+            plain.resolveAction(actionConfig(UnregisteredAction.class)));
+        assertInstanceOf(UnregisteredForm.class,
+            plain.resolveForm(formConfig(UnregisteredForm.class)));
+        assertInstanceOf(SimpleProcessor.class,
+            plain.createRequestProcessor(SimpleProcessor.class.getName()));
     }
 
     @Test

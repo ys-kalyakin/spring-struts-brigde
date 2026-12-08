@@ -9,5 +9,16 @@ package org.apache.struts.action;
  */
 public class ActionErrors extends ActionMessages {
 
-    private static final long serialVersionUID = 1L;
+    private static final long serialVersionUID = -962678529916763747L;
+
+    public ActionErrors() {
+        super();
+    }
+
+    /**
+     * Create a copy initialized with the given errors.
+     */
+    public ActionErrors(ActionErrors messages) {
+        super(messages);
+    }
 }

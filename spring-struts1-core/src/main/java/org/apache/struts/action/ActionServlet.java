@@ -1,14 +1,19 @@
 package org.apache.struts.action;
 
+import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletRegistration;
 import jakarta.servlet.UnavailableException;
 import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 import org.apache.commons.beanutils.BeanUtils;
 import org.slf4j.Logger;
@@ -30,14 +35,18 @@ import org.apache.struts.config.ForwardConfig;
 import org.apache.struts.config.MessageResourcesConfig;
 import org.apache.struts.config.ModuleConfig;
 import org.apache.struts.config.ModuleConfigFactory;
+import org.apache.struts.config.ModuleConfigPostProcessor;
 import org.apache.struts.config.PlugInConfig;
 import org.apache.struts.config.StrutsConfigParser;
 import org.apache.struts.config.UnsupportedActionConfigException;
 import org.apache.struts.config.UnsupportedControllerConfigException;
 import org.apache.struts.spring.EnvironmentServletConfig;
+import org.apache.struts.spring.RequestProcessorRegistry;
+import org.apache.struts.spring.StrutsInstanceResolver;
 import org.apache.struts.spring.StrutsMessageSource;
 import org.apache.struts.util.MessageResources;
 import org.apache.struts.util.MessageResourcesFactory;
+import org.apache.struts.util.ModuleUtils;
 import org.apache.struts.util.PropertyMessageResources;
 import org.apache.struts.util.RequestUtils;
 
@@ -79,11 +88,24 @@ public class ActionServlet extends HttpServlet
     /** The initialized plugin instances, in registration order. */
     protected List<PlugIn> plugIns = new ArrayList<>();
 
+    /** The initialized plugin instances per module prefix. */
+    private final Map<String, List<PlugIn>> modulePlugInsByPrefix =
+        new HashMap<>();
+
     /** The Spring context (used to resolve plugin beans and message resources). */
     protected transient ApplicationContext applicationContext;
 
     /** Guard against double initialization (container + engine initializer). */
     private boolean initialized;
+
+    /** The servlet name from the deployment descriptor. */
+    protected String servletName;
+
+    /** The first servlet mapping used by classic request processing. */
+    protected String servletMapping = "*.do";
+
+    /** Per-module processor cache shared with the Spring MVC adapter. */
+    protected RequestProcessorRegistry requestProcessorRegistry;
 
     /**
      * The Spring application context this facade was created in (used to
@@ -127,31 +149,14 @@ public class ActionServlet extends HttpServlet
     @Override
     public void init() throws ServletException {
         initInternal();
-        initModuleConfig();
-        // Classic behavior: message resources and plugins are initialized
-        // for EVERY module, the default module first.
-        for (String prefix : orderedModulePrefixes()) {
-            ModuleConfig mconfig = moduleConfigs.get(prefix);
-            initModuleMessageResources(mconfig);
-            initModulePlugIns(mconfig);
-        }
+        initOther();
+        initServlet();
         getServletContext().setAttribute(Globals.ACTION_SERVLET_KEY, this);
+        initModuleConfig();
         getServletContext().setAttribute(Globals.MODULE_KEY, defaultModule());
         if (log.isDebugEnabled()) {
             log.debug("ActionServlet initialized with config={}", config);
         }
-    }
-
-    /**
-     * All configured module prefixes in deterministic order: the default
-     * module ("") first, then the other prefixes sorted lexicographically.
-     */
-    private List<String> orderedModulePrefixes() {
-        List<String> prefixes = new ArrayList<>(moduleConfigs.keySet());
-        prefixes.remove("");
-        prefixes.sort(String::compareTo);
-        prefixes.add(0, "");
-        return prefixes;
     }
 
     /**
@@ -160,6 +165,11 @@ public class ActionServlet extends HttpServlet
      */
     @Override
     public void destroy() {
+        if (requestProcessorRegistry != null) {
+            requestProcessorRegistry.destroy();
+            requestProcessorRegistry = null;
+        }
+        destroyModules();
         for (int i = plugIns.size() - 1; i >= 0; i--) {
             try {
                 plugIns.get(i).destroy();
@@ -169,6 +179,57 @@ public class ActionServlet extends HttpServlet
             }
         }
         plugIns.clear();
+        destroyConfigDigester();
+    }
+
+    /**
+     * Classic hook for subclasses that release module resources.
+     */
+    protected void destroyModules() {
+        // No module resources by default.
+    }
+
+    /**
+     * Classic hook for subclasses that own a configuration digester.
+     */
+    protected void destroyConfigDigester() {
+        // No digester is retained by the engine.
+    }
+
+    /**
+     * Classic initialization hook called before the modules are parsed.
+     */
+    protected void initOther() throws ServletException {
+        // No classic initialization beyond the init-params.
+    }
+
+    /**
+     * Discover the servlet mapping from the container registration. The
+     * first mapping is used for classic URL construction; the engine's
+     * handler mapping still supports all configured patterns in Boot mode.
+     */
+    protected void initServlet() throws ServletException {
+        servletName = getServletName();
+        ServletRegistration registration = getServletContext()
+            .getServletRegistration(servletName);
+        if (registration != null) {
+            for (String mapping : registration.getMappings()) {
+                addServletMapping(servletName, mapping);
+                break;
+            }
+        }
+    }
+
+    /**
+     * Remember a servlet mapping declared for this servlet.
+     */
+    public void addServletMapping(String servletName, String urlPattern) {
+        if (servletName == null || urlPattern == null) {
+            return;
+        }
+        if (servletName.equals(this.servletName)) {
+            this.servletMapping = urlPattern;
+        }
     }
 
     private String plugInClassName(PlugIn plugin) {
@@ -229,6 +290,7 @@ public class ActionServlet extends HttpServlet
      * the file name in the error.
      */
     protected void initModuleConfig() throws ServletException {
+        initModuleConfigFactory();
         initModuleConfig("", config);
         jakarta.servlet.ServletConfig servletConfig = getServletConfig();
         java.util.Enumeration<String> names = servletConfig.getInitParameterNames();
@@ -240,11 +302,106 @@ public class ActionServlet extends HttpServlet
             }
         }
 
-        getServletContext().setAttribute(Globals.MODULE_PREFIXES_KEY,
+        initModulePrefixes(getServletContext());
+    }
+
+    /**
+     * Initialize the module configuration factory. Retained as a classic
+     * subclass hook; the default uses the static factory.
+     */
+    protected void initModuleConfigFactory() {
+        // The engine uses ModuleConfigFactory.createFactory().
+    }
+
+    /**
+     * Initialize the module prefixes in the servlet context.
+     */
+    protected void initModulePrefixes(ServletContext context) {
+        context.setAttribute(Globals.MODULE_PREFIXES_KEY,
             moduleConfigs.keySet().stream()
                 .filter(prefix -> !prefix.isEmpty())
                 .sorted()
                 .toArray(String[]::new));
+    }
+
+    /**
+     * Initialize the form-bean extensions of a module.
+     */
+    protected void initModuleFormBeans(ModuleConfig config)
+        throws ServletException {
+        for (FormBeanConfig beanConfig : config.findFormBeanConfigs()) {
+            postProcessConfig(beanConfig, config, true);
+            processFormBeanExtension(beanConfig, config);
+            postProcessConfig(beanConfig, config, false);
+        }
+    }
+
+    /**
+     * Initialize the global forward extensions of a module.
+     */
+    protected void initModuleForwards(ModuleConfig config)
+        throws ServletException {
+        for (ForwardConfig forwardConfig : config.findForwardConfigs()) {
+            postProcessConfig(forwardConfig, config, true);
+            processForwardExtension(forwardConfig, config, null);
+            postProcessConfig(forwardConfig, config, false);
+        }
+    }
+
+    /**
+     * Initialize the global exception extensions of a module.
+     */
+    protected void initModuleExceptionConfigs(ModuleConfig config)
+        throws ServletException {
+        for (ExceptionConfig exceptionConfig : config.findExceptionConfigs()) {
+            postProcessConfig(exceptionConfig, config, true);
+            processExceptionExtension(exceptionConfig, config, null);
+            postProcessConfig(exceptionConfig, config, false);
+        }
+    }
+
+    /**
+     * Initialize the action extensions of a module.
+     */
+    protected void initModuleActions(ModuleConfig config)
+        throws ServletException {
+        for (ActionConfig actionConfig : config.findActionConfigs()) {
+            postProcessConfig(actionConfig, config, true);
+            processActionConfigExtension(actionConfig, config);
+            postProcessConfig(actionConfig, config, false);
+        }
+    }
+
+    /**
+     * Invoke the module's post-processor plugins for one configuration
+     * object before or after its extension processing.
+     */
+    protected void postProcessConfig(org.apache.struts.config.BaseConfig config,
+        ModuleConfig moduleConfig, boolean before) {
+        for (PlugIn plugin : modulePlugInsByPrefix
+            .getOrDefault(moduleConfig.getPrefix(), List.of())) {
+            if (plugin instanceof ModuleConfigPostProcessor processor) {
+                if (before) {
+                    processor.postProcessBeforeInitialization(config,
+                        moduleConfig);
+                } else {
+                    processor.postProcessAfterInitialization(config,
+                        moduleConfig);
+                }
+            }
+        }
+    }
+
+    /**
+     * Invoke the module-level post-processor plugins.
+     */
+    protected void postProcessConfig(ModuleConfig moduleConfig) {
+        for (PlugIn plugin : modulePlugInsByPrefix
+            .getOrDefault(moduleConfig.getPrefix(), List.of())) {
+            if (plugin instanceof ModuleConfigPostProcessor processor) {
+                processor.postProcessAfterInitialization(moduleConfig);
+            }
+        }
     }
 
     /**
@@ -288,21 +445,18 @@ public class ActionServlet extends HttpServlet
         validateControllerConfig(mconfig);
         validateActionConfig(mconfig);
 
+        // Plugins must exist before post-processing and extension hooks.
+        initModuleMessageResources(mconfig);
+        initModulePlugIns(mconfig);
+
         // Process config inheritance ("extends") before freezing: form
         // beans, then global forwards/exceptions, then actions (whose local
         // forwards/exceptions are processed in cascade).
-        for (FormBeanConfig beanConfig : mconfig.findFormBeanConfigs()) {
-            processFormBeanExtension(beanConfig, mconfig);
-        }
-        for (ForwardConfig forwardConfig : mconfig.findForwardConfigs()) {
-            processForwardExtension(forwardConfig, mconfig, null);
-        }
-        for (ExceptionConfig exceptionConfig : mconfig.findExceptionConfigs()) {
-            processExceptionExtension(exceptionConfig, mconfig, null);
-        }
-        for (ActionConfig actionConfig : mconfig.findActionConfigs()) {
-            processActionConfigExtension(actionConfig, mconfig);
-        }
+        initModuleFormBeans(mconfig);
+        initModuleForwards(mconfig);
+        initModuleExceptionConfigs(mconfig);
+        initModuleActions(mconfig);
+        postProcessConfig(mconfig);
 
         mconfig.freeze();
         moduleConfigs.put(prefix, mconfig);
@@ -840,9 +994,10 @@ public class ActionServlet extends HttpServlet
      */
     protected void initModulePlugIns(ModuleConfig mconfig)
         throws ServletException {
-        List<PlugIn> modulePlugIns = new ArrayList<>();
+        List<PlugIn> modulePlugInList = new ArrayList<>();
+        modulePlugInsByPrefix.put(mconfig.getPrefix(), modulePlugInList);
         getServletContext().setAttribute(
-            Globals.PLUG_INS_KEY + mconfig.getPrefix(), modulePlugIns);
+            Globals.PLUG_INS_KEY + mconfig.getPrefix(), modulePlugInList);
         for (PlugInConfig plugInConfig : mconfig.findPlugInConfigs()) {
             String className = plugInConfig.getClassName();
             try {
@@ -859,7 +1014,7 @@ public class ActionServlet extends HttpServlet
                     // fail silently like the classic ActionServlet
                 }
                 plugin.init(this, mconfig);
-                modulePlugIns.add(plugin);
+                modulePlugInList.add(plugin);
                 plugIns.add(plugin);
             } catch (Exception e) {
                 throw new ServletException(
@@ -896,6 +1051,135 @@ public class ActionServlet extends HttpServlet
         for (Map.Entry<String, Object> entry : properties.entrySet()) {
             BeanUtils.setProperty(plugin, entry.getKey(), entry.getValue());
         }
+    }
+
+    /**
+     * Process an HTTP request through the module's request processor. This
+     * is the classic web.xml entry point; Boot mode routes through the
+     * Spring MVC handler adapter instead.
+     */
+    protected void process(HttpServletRequest request,
+        HttpServletResponse response) throws IOException, ServletException {
+        ModuleUtils.getInstance().selectModule(request, getServletContext());
+        ModuleConfig config = ModuleUtils.getInstance()
+            .getModuleConfig(request);
+        if (config == null) {
+            config = getModuleConfig();
+        }
+        ActionMapping mapping = findActionMapping(request, config);
+        if (mapping == null) {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        try {
+            getRequestProcessor(config).process(request, response, mapping);
+        } catch (IOException | ServletException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServletException(e);
+        }
+    }
+
+    /**
+     * Resolve the action mapping for the current request using the classic
+     * servlet mapping and the module prefix.
+     */
+    protected ActionMapping findActionMapping(HttpServletRequest request,
+        ModuleConfig config) throws ServletException {
+        String path = request.getServletPath();
+        if (request.getPathInfo() != null) {
+            path = ((path == null) ? "" : path) + request.getPathInfo();
+        }
+        String actionPath = stripServletMapping(path);
+        if (actionPath == null) {
+            return null;
+        }
+        String prefix = config.getPrefix();
+        if (prefix != null && prefix.length() > 1
+            && actionPath.startsWith(prefix)) {
+            actionPath = actionPath.substring(prefix.length());
+        }
+        ActionConfig action = config.findActionConfig(actionPath);
+        if (action == null) {
+            action = ModuleUtils.findUnknownAction(config);
+        }
+        if (action == null) {
+            return null;
+        }
+        if (!(action instanceof ActionMapping mapping)) {
+            throw new ServletException("ActionConfig of path " + actionPath
+                + " is not an ActionMapping");
+        }
+        return mapping;
+    }
+
+    private String stripServletMapping(String path) {
+        if (path == null || servletMapping == null) {
+            return null;
+        }
+        if (servletMapping.startsWith("*.")) {
+            String suffix = servletMapping.substring(1);
+            return path.endsWith(suffix)
+                ? path.substring(0, path.length() - suffix.length()) : null;
+        }
+        if (servletMapping.endsWith("/*")) {
+            String prefix = servletMapping.substring(0,
+                servletMapping.length() - 2);
+            return path.startsWith(prefix)
+                ? path.substring(prefix.length()) : null;
+        }
+        return path.equals(servletMapping) ? "" : null;
+    }
+
+    @Override
+    protected void doGet(HttpServletRequest request,
+        HttpServletResponse response) throws IOException, ServletException {
+        process(request, response);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request,
+        HttpServletResponse response) throws IOException, ServletException {
+        process(request, response);
+    }
+
+    /**
+     * Return the processor serving the given module, creating and caching it
+     * on first use.
+     */
+    public org.apache.struts.action.RequestProcessor getRequestProcessor(
+        ModuleConfig config) throws ServletException {
+        try {
+            org.apache.struts.spring.RequestProcessor processor =
+                requestProcessorRegistry().getProcessor(config);
+            if (processor instanceof org.apache.struts.action.RequestProcessor
+                    classic) {
+                return classic;
+            }
+            throw new ServletException("Request processor "
+                + processor.getClass().getName() + " for module "
+                + config.getPrefix()
+                + " is not a classic RequestProcessor");
+        } catch (ServletException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ServletException(
+                "Cannot initialize request processor for module "
+                    + config.getPrefix(), e);
+        }
+    }
+
+    private RequestProcessorRegistry requestProcessorRegistry() {
+        if (requestProcessorRegistry == null) {
+            StrutsInstanceResolver resolver = new StrutsInstanceResolver();
+            if (applicationContext != null) {
+                resolver.setApplicationContext(applicationContext);
+            }
+            requestProcessorRegistry = new RequestProcessorRegistry(null,
+                this, resolver);
+            requestProcessorRegistry.setServletContext(getServletContext());
+        }
+        return requestProcessorRegistry;
     }
 
     /**

@@ -22,6 +22,12 @@ public class ForwardConfig extends BaseConfig {
     /** Should this forward trigger an HTTP redirect? */
     protected boolean redirect;
 
+    /** The commons-chain catalog of this forward, if any. */
+    protected String catalog;
+
+    /** The commons-chain command of this forward, if any. */
+    protected String command;
+
     public ForwardConfig() {
     }
 
@@ -42,6 +48,8 @@ public class ForwardConfig extends BaseConfig {
         setPath(copyMe.getPath());
         setRedirect(copyMe.getRedirect());
         setModule(copyMe.getModule());
+        setCatalog(copyMe.getCatalog());
+        setCommand(copyMe.getCommand());
         BaseConfig.copyProperties(copyMe, this);
     }
 
@@ -75,6 +83,22 @@ public class ForwardConfig extends BaseConfig {
 
     public void setRedirect(boolean redirect) {
         this.redirect = redirect;
+    }
+
+    public String getCatalog() {
+        return catalog;
+    }
+
+    public void setCatalog(String catalog) {
+        this.catalog = catalog;
+    }
+
+    public String getCommand() {
+        return command;
+    }
+
+    public void setCommand(String command) {
+        this.command = command;
     }
 
     @Override
@@ -188,6 +212,12 @@ public class ForwardConfig extends BaseConfig {
         }
         if (getPath() == null) {
             setPath(config.getPath());
+        }
+        if (getCatalog() == null) {
+            setCatalog(config.getCatalog());
+        }
+        if (getCommand() == null) {
+            setCommand(config.getCommand());
         }
         setRedirect(config.getRedirect());
 

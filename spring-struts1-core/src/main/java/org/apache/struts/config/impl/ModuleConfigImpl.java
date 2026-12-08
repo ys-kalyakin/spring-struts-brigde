@@ -230,6 +230,12 @@ public class ModuleConfigImpl implements ModuleConfig {
     }
 
     @Override
+    public void removeMessageResourcesConfig(MessageResourcesConfig config) {
+        throwIfConfigured();
+        messageResources.remove(config.getKey());
+    }
+
+    @Override
     public void addMessageResourcesConfig(MessageResourcesConfig config) {
         throwIfConfigured();
 

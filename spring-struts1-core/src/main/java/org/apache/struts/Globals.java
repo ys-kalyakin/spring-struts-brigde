@@ -130,6 +130,9 @@ public class Globals implements Serializable {
      *
      * @since Struts 1.1
      */
+    public static final String REQUEST_PROCESSOR_KEY =
+        "org.apache.struts.action.REQUEST_PROCESSOR";
+
     public static final String PLUG_INS_KEY =
         "org.apache.struts.action.PLUG_INS";
 

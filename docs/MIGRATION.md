@@ -239,6 +239,59 @@ resets and populates only on a direct submit, not when another action
 forwards to `/Save`. The selectors apply to both request- and session-scoped
 forms; the session form mutex window is unchanged.
 
+## Classic web.xml deployment
+
+Besides the Boot starter, an existing `web.xml` can declare the classic
+servlet directly:
+
+```xml
+<servlet>
+  <servlet-name>action</servlet-name>
+  <servlet-class>org.apache.struts.action.ActionServlet</servlet-class>
+  <init-param>
+    <param-name>config</param-name>
+    <param-value>/WEB-INF/struts-config.xml</param-value>
+  </init-param>
+  <load-on-startup>1</load-on-startup>
+</servlet>
+<servlet-mapping>
+  <servlet-name>action</servlet-name>
+  <url-pattern>*.do</url-pattern>
+</servlet-mapping>
+```
+
+The servlet processes `doGet`/`doPost` through the same populate, validate,
+execute and forward lifecycle as Boot mode. Modules use the classic
+`config/<prefix>` init-params; requests such as `/admin/report.do` select the
+`/admin` module and its `/report` mapping. The first mapping returned by the
+container registration is used for classic URL construction (`*.do` is the
+fallback); the Boot handler mapping still supports every configured pattern.
+
+Classic mode uses direct instantiation, not Spring dependency injection:
+actions, forms, plugins and processors are created by class name. If the
+application needs DI, keep the Boot starter (or make the classes Spring beans
+and use the Boot mode). `ActionServlet.getRequestProcessor(moduleConfig)`
+returns the processor serving a module.
+
+### Classic RequestProcessor compatibility
+
+`org.apache.struts.action.RequestProcessor` is available as a subclass of the
+engine processor. Existing subclasses compile and the shared hooks
+`processRoles`, `processCachedMessages` and `processActionCreate` run at the
+corresponding pipeline stages. The classic `processForward`/`processInclude`
+hooks use the opposite return convention (`true` means "continue"), so they
+are not bridged; override the engine hooks or use `processForwardConfig`
+instead. The migration guide's [custom processor](#custom-request-processors)
+section describes the engine hooks.
+
+### Tiles compatibility
+
+`org.apache.struts.tiles.TilesRequestProcessor` and
+`RedeployableActionServlet` are available for existing imports and
+`processorClass` values. The engine already resolves Tiles definitions through
+its `TilesDefinitionForwardResolver`; `TilesPreProcessor` is not provided
+because it depends on commons-chain.
+
 ## Functional limitations
 
 The engine implements the classic `<controller>` configuration partially.

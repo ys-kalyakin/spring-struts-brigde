@@ -1,6 +1,10 @@
 package org.apache.struts.action;
 
+import java.util.Locale;
+
 import jakarta.servlet.ServletContext;
+import jakarta.servlet.ServletRequest;
+import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -17,7 +21,7 @@ import org.apache.struts.util.ModuleUtils;
  *
  * <p>Ported from weblegacy/struts1 1.5.x (org.apache.struts.action.Action).</p>
  */
-public abstract class Action {
+public class Action {
 
     /**
      * The "success" forward name (classic public constant).
@@ -33,6 +37,11 @@ public abstract class Action {
      * The "input" forward name (classic public constant).
      */
     public static final String INPUT = "input";
+
+    /**
+     * The "login" forward name (classic public constant).
+     */
+    public static final String LOGIN = "login";
 
     /**
      * The "error" forward name (classic public constant).
@@ -101,14 +110,101 @@ public abstract class Action {
     }
 
     /**
+     * Process the specified non-HTTP request, and create the corresponding
+     * non-HTTP response. The default implementation delegates to the HTTP
+     * overload and returns <code>null</code> for non-HTTP requests.
+     */
+    public ActionForward execute(ActionMapping mapping, ActionForm form,
+        ServletRequest request, ServletResponse response) throws Exception {
+        try {
+            return execute(mapping, form, (HttpServletRequest) request,
+                (HttpServletResponse) response);
+        } catch (ClassCastException e) {
+            return null;
+        }
+    }
+
+    /**
      * Process the specified HTTP request, and create the corresponding HTTP
      * response, returning an <code>ActionForward</code> object describing
      * where and how control should be forwarded, or <code>null</code> if the
-     * response has already been completed.
+     * response has already been completed. Subclasses override this method.
      */
-    public abstract ActionForward execute(ActionMapping mapping,
-        ActionForm form, HttpServletRequest request,
-        HttpServletResponse response) throws Exception;
+    public ActionForward execute(ActionMapping mapping, ActionForm form,
+        HttpServletRequest request, HttpServletResponse response)
+        throws Exception {
+        return null;
+    }
+
+    /**
+     * Add the specified errors to any errors already stored in the request.
+     */
+    protected void addErrors(HttpServletRequest request,
+        ActionMessages errors) {
+        if (errors == null) {
+            return;
+        }
+        ActionMessages requestErrors =
+            (ActionMessages) request.getAttribute(Globals.ERROR_KEY);
+        if (requestErrors == null) {
+            requestErrors = new ActionMessages();
+        }
+        requestErrors.add(errors);
+        if (requestErrors.isEmpty()) {
+            request.removeAttribute(Globals.ERROR_KEY);
+        } else {
+            request.setAttribute(Globals.ERROR_KEY, requestErrors);
+        }
+    }
+
+    /**
+     * Add the specified messages to any messages already stored in the
+     * request.
+     */
+    protected void addMessages(HttpServletRequest request,
+        ActionMessages messages) {
+        if (messages == null) {
+            return;
+        }
+        ActionMessages requestMessages =
+            (ActionMessages) request.getAttribute(Globals.MESSAGE_KEY);
+        if (requestMessages == null) {
+            requestMessages = new ActionMessages();
+        }
+        requestMessages.add(messages);
+        if (requestMessages.isEmpty()) {
+            request.removeAttribute(Globals.MESSAGE_KEY);
+        } else {
+            request.setAttribute(Globals.MESSAGE_KEY, requestMessages);
+        }
+    }
+
+    /**
+     * Generate a new transaction token and save it in the user's session.
+     */
+    protected String generateToken(HttpServletRequest request) {
+        return token.generateToken(request);
+    }
+
+    /**
+     * Return the errors already stored in the request, or a new empty
+     * collection.
+     */
+    protected ActionMessages getErrors(HttpServletRequest request) {
+        ActionMessages errors =
+            (ActionMessages) request.getAttribute(Globals.ERROR_KEY);
+        return (errors == null) ? new ActionMessages() : errors;
+    }
+
+    /**
+     * Return the messages already stored in the request, or a new empty
+     * collection.
+     */
+    protected ActionMessages getMessages(HttpServletRequest request) {
+        ActionMessages messages =
+            (ActionMessages) request.getAttribute(Globals.MESSAGE_KEY);
+        return (messages == null) ? new ActionMessages() : messages;
+    }
 
     /**
      * Save the specified error messages keys into the appropriate request
@@ -172,6 +268,17 @@ public abstract class Action {
     protected java.util.Locale getLocale(HttpServletRequest request) {
         return org.apache.struts.util.RequestUtils.getUserLocale(request,
             null);
+    }
+
+    /**
+     * Set the user's currently selected locale in the session.
+     */
+    protected void setLocale(HttpServletRequest request, Locale locale) {
+        HttpSession session = request.getSession();
+        if (locale == null) {
+            locale = Locale.getDefault();
+        }
+        session.setAttribute(Globals.LOCALE_KEY, locale);
     }
 
     /**

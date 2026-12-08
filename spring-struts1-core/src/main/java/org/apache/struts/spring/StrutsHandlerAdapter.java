@@ -1,14 +1,8 @@
 package org.apache.struts.spring;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
-import jakarta.servlet.ServletException;
+import jakarta.servlet.ServletContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.web.servlet.HandlerAdapter;
@@ -16,7 +10,6 @@ import org.springframework.web.servlet.ModelAndView;
 
 import org.apache.struts.action.ActionMapping;
 import org.apache.struts.action.ActionServlet;
-import org.apache.struts.config.ControllerConfigValidator;
 import org.apache.struts.config.ModuleConfig;
 
 /**
@@ -29,16 +22,19 @@ import org.apache.struts.config.ModuleConfig;
 public class StrutsHandlerAdapter extends RequestProcessor
     implements HandlerAdapter, DisposableBean {
 
-    private static final Logger log =
-        LoggerFactory.getLogger(StrutsHandlerAdapter.class);
-
-    /** Custom processors, one per module prefix. */
-    private final Map<String, RequestProcessor> processors =
-        new ConcurrentHashMap<>();
+    private final RequestProcessorRegistry processors;
 
     public StrutsHandlerAdapter(ActionServlet actionServlet,
         StrutsInstanceResolver instanceResolver) {
         super(actionServlet, instanceResolver);
+        this.processors = new RequestProcessorRegistry(this, actionServlet,
+            instanceResolver);
+    }
+
+    @Override
+    public void setServletContext(ServletContext servletContext) {
+        super.setServletContext(servletContext);
+        processors.setServletContext(servletContext);
     }
 
     @Override
@@ -51,73 +47,14 @@ public class StrutsHandlerAdapter extends RequestProcessor
         HttpServletResponse response, Object handler) throws Exception {
         ActionMapping mapping = (ActionMapping) handler;
         ModuleConfig moduleConfig = resolveModuleConfig(request, mapping);
-        processorFor(moduleConfig).process(request, response, mapping);
+        processors.getProcessor(moduleConfig).process(request, response,
+            mapping);
         return null;
     }
 
-    /**
-     * Return the processor serving the given module: this adapter for the
-     * built-in classes, a cached per-module instance for a custom class.
-     */
-    private RequestProcessor processorFor(ModuleConfig moduleConfig)
-        throws Exception {
-        String className = moduleConfig.getControllerConfig()
-            .getProcessorClass();
-        if (ControllerConfigValidator.isBuiltInProcessorClass(className)) {
-            return this;
-        }
-        className = className.trim();
-        String prefix = moduleConfig.getPrefix();
-        RequestProcessor processor = processors.get(prefix);
-        if (processor != null) {
-            return processor;
-        }
-        synchronized (processors) {
-            processor = processors.get(prefix);
-            if (processor == null) {
-                processor = createProcessor(className, moduleConfig);
-                processors.put(prefix, processor);
-            }
-        }
-        return processor;
-    }
-
-    private RequestProcessor createProcessor(String className,
-        ModuleConfig moduleConfig) throws ServletException {
-        try {
-            RequestProcessor processor = instanceResolver
-                .createRequestProcessor(className);
-            processor.init(actionServlet, moduleConfig, servletContext,
-                instanceResolver);
-            return processor;
-        } catch (Exception e) {
-            throw new ServletException("Failed to create request processor \""
-                + className + "\" for " + describeModule(moduleConfig)
-                + ": " + e.getMessage(), e);
-        }
-    }
-
-    private String describeModule(ModuleConfig moduleConfig) {
-        String prefix = moduleConfig.getPrefix();
-        return (prefix == null || prefix.isEmpty())
-            ? "the default module" : "module " + prefix;
-    }
-
-    /**
-     * Destroy the custom processors created for modules. The adapter itself
-     * is a Spring bean and follows the bean lifecycle.
-     */
     @Override
     public void destroy() {
         super.destroy();
-        for (RequestProcessor processor : processors.values()) {
-            try {
-                processor.destroy();
-            } catch (Exception e) {
-                log.error("Error destroying request processor {}",
-                    processor.getClass().getName(), e);
-            }
-        }
-        processors.clear();
+        processors.destroy();
     }
 }

@@ -1,6 +1,8 @@
 package org.apache.struts.util;
 
 import java.lang.reflect.InvocationTargetException;
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -751,6 +753,60 @@ public class RequestUtils {
         }
 
         return actionIdPath.toString();
+    }
+
+    /**
+     * Create an absolute URL for the specified context-relative path.
+     */
+    public static URL absoluteURL(HttpServletRequest request, String path)
+        throws MalformedURLException {
+        return new URL(serverURL(request),
+            request.getContextPath() + path);
+    }
+
+    /**
+     * Return the context-relative URL for the given action mapping and
+     * servlet mapping pattern.
+     */
+    public static String actionURL(HttpServletRequest request,
+        ActionConfig action, String pattern) {
+        StringBuilder result = new StringBuilder();
+        if (pattern.endsWith("/*")) {
+            result.append(pattern, 0, pattern.length() - 2);
+            result.append(action.getPath());
+        } else if (pattern.startsWith("*.")) {
+            ModuleConfig moduleConfig =
+                ModuleUtils.getInstance().getModuleConfig(request);
+            result.append(moduleConfig.getPrefix());
+            result.append(action.getPath());
+            result.append(pattern.substring(1));
+        } else {
+            throw new IllegalArgumentException(pattern);
+        }
+        return result.toString();
+    }
+
+    /**
+     * Return a printable representation of the given URL.
+     */
+    public static String printableURL(URL url) {
+        if (url.getHost() != null) {
+            return url.toString();
+        }
+        String file = url.getFile();
+        String ref = url.getRef();
+        if (ref == null) {
+            return file;
+        }
+        return file + "#" + ref;
+    }
+
+    /**
+     * Return the scheme, server, and port of the current request as a URL.
+     */
+    public static URL serverURL(HttpServletRequest request)
+        throws MalformedURLException {
+        return new URL(requestToServerStringBuilder(request).toString());
     }
 
     /**

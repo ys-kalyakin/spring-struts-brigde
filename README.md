@@ -21,6 +21,19 @@ A recreation of the **Struts 1** framework on top of modern Spring. An existing 
 | Container | embedded Tomcat 11 (standalone Tomcat 11 for WAR deployment), `jakarta.servlet` 6.1 |
 | API compatibility | weblegacy/struts1 1.5.x (`jakarta.*`) |
 
+### Completed API surface
+
+| Area | Included |
+|---|---|
+| `Action` | `addErrors`, `addMessages`, `generateToken`, `getErrors`, `getMessages`, `setLocale`, `LOGIN`, `saveMessages(HttpSession, ...)`, `execute(ServletRequest, ServletResponse)` |
+| Messages | `ActionMessages`/`ActionErrors` copy constructors, ordered properties, protected `ActionMessageItem` |
+| `RequestUtils` | `absoluteURL`, `actionURL`, `printableURL`, `serverURL`, request-state helpers |
+| Configuration | action/forward chain properties, form dynamic/restricted accessors, `ModuleConfig.setPrefix`/removal hooks, message-resource mode/loading hooks, missing `Globals` constants |
+| Public classes | `ImageButtonBean`, `Constants`, `ConfigHelper`, `ConfigHelperInterface`, `ModuleConfigPostProcessor`, `ServletContextWriter`, `ForwardingActionForward`, `RedirectingActionForward`, `RequestActionMapping`, `SessionActionMapping` |
+| Classic deployment | `ActionServlet` request API and web.xml mode, `org.apache.struts.action.RequestProcessor` compatibility type, `TilesRequestProcessor`, `RedeployableActionServlet` |
+
+Intentionally out of scope: commons-chain (`org.apache.struts.chain.*`) and the dispatcher API, `strutsel`, scripting, JSF/Faces, Tiles 2, and `TilesPreProcessor` (it depends on commons-chain). A non-default `dispatcher` remains a startup error.
+
 ## Modules
 
 Group `io.github.ys-kalyakin.springstruts`:

@@ -126,11 +126,27 @@
     </Or>
     <Or>
       <Class name="~org\.apache\.struts\.action\.ActionServlet"/>
+      <Class name="~org\.apache\.struts\.action\.ActionMessages\$ActionMessageItem"/>
       <Class name="~org\.apache\.struts\.upload\.CommonsMultipartRequestHandler\$CommonsFormFile"/>
       <Class name="~org\.apache\.struts\.taglib\.html\.MessagesTag"/>
       <Class name="~org\.apache\.struts\.taglib\.logic\.IterateTag"/>
       <Class name="~org\.apache\.struts\.tiles\.ActionController"/>
     </Or>
+  </Match>
+
+  <!-- ActionMessageItem is a protected inner type of the public
+       ActionMessages API; making it static would change the constructor
+       contract of the recreated class. -->
+  <Match>
+    <Bug pattern="SIC_INNER_SHOULD_BE_STATIC"/>
+    <Class name="~org\.apache\.struts\.action\.ActionMessages\$ActionMessageItem"/>
+  </Match>
+
+  <!-- The classic RequestProcessor intentionally has the same simple name as
+       its engine superclass; it is the public compatibility type. -->
+  <Match>
+    <Bug pattern="NM_SAME_SIMPLE_NAME_AS_SUPERCLASS"/>
+    <Class name="~org\.apache\.struts\.action\.RequestProcessor"/>
   </Match>
 
   <!-- The ported mailreader application stores its DAO handle in the session
@@ -181,7 +197,10 @@
       <Bug pattern="AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE"/>
       <Bug pattern="AT_STALE_THREAD_WRITE_OF_PRIMITIVE"/>
     </Or>
-    <Class name="~org\.apache\.struts\.action\.ActionMessages"/>
+    <Or>
+      <Class name="~org\.apache\.struts\.action\.ActionMessages"/>
+      <Class name="~org\.apache\.struts\.config\.FormBeanConfig"/>
+    </Or>
   </Match>
 
   <!-- Defensive container-edge handling kept verbatim from upstream or from

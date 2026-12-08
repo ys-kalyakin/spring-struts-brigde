@@ -12,6 +12,7 @@ import org.apache.struts.action.ActionForm;
 import org.apache.struts.action.DynaActionForm;
 import org.apache.struts.config.ActionConfig;
 import org.apache.struts.config.FormBeanConfig;
+import org.apache.struts.util.RequestUtils;
 
 /**
  * Resolves <code>Action</code> and <code>ActionForm</code> instances through
@@ -67,6 +68,9 @@ public class StrutsInstanceResolver implements ApplicationContextAware {
                 + config.getPath() + " declares no type");
         }
         Class<?> clazz = loadClass(type);
+        if (applicationContext == null) {
+            return (Action) RequestUtils.applicationInstance(type);
+        }
         if (!config.isSingleton()) {
             return (Action) applicationContext.getAutowireCapableBeanFactory()
                 .createBean(clazz, AutowireCapableBeanFactory.AUTOWIRE_NO,
@@ -87,11 +91,14 @@ public class StrutsInstanceResolver implements ApplicationContextAware {
      * are engine-owned per-module instances, not context singletons.
      */
     public RequestProcessor createRequestProcessor(String type)
-        throws ClassNotFoundException {
+        throws Exception {
         Class<?> clazz = loadClass(type);
         if (!RequestProcessor.class.isAssignableFrom(clazz)) {
             throw new IllegalArgumentException("Class " + type
                 + " does not extend " + RequestProcessor.class.getName());
+        }
+        if (applicationContext == null) {
+            return (RequestProcessor) RequestUtils.applicationInstance(type);
         }
         return (RequestProcessor) applicationContext
             .getAutowireCapableBeanFactory()
@@ -107,6 +114,9 @@ public class StrutsInstanceResolver implements ApplicationContextAware {
         Class<?> clazz = loadClass(type);
         if (DynaActionForm.class.isAssignableFrom(clazz)) {
             return config.createActionForm();
+        }
+        if (applicationContext == null) {
+            return (ActionForm) RequestUtils.applicationInstance(type);
         }
         String[] names = beanNamesForType(type, clazz);
         if (names.length == 1) {
@@ -124,6 +134,9 @@ public class StrutsInstanceResolver implements ApplicationContextAware {
      * never cached.
      */
     private String[] beanNamesForType(String type, Class<?> clazz) {
+        if (applicationContext == null) {
+            return new String[0];
+        }
         String[] cached = beanNames.get(type);
         if (cached != null) {
             return cached;

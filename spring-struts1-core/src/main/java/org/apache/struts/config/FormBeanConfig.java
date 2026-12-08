@@ -8,6 +8,7 @@ import java.util.Map;
 import org.apache.commons.beanutils.DynaBean;
 
 import org.apache.struts.action.ActionForm;
+import org.apache.struts.action.ActionServlet;
 import org.apache.struts.validator.BeanValidatorForm;
 
 /**
@@ -29,6 +30,9 @@ public class FormBeanConfig extends BaseConfig {
 
     /** Has this component been completely configured? */
     protected volatile boolean configured = false;
+
+    /** Whether the dynamic form's mutable property class is restricted. */
+    protected boolean restricted;
 
     /** The set of form properties for this form bean, keyed by property name. */
     protected Map<String, FormPropertyConfig> formProperties =
@@ -217,6 +221,14 @@ public class FormBeanConfig extends BaseConfig {
     }
 
     /**
+     * Remove the specified form property configuration.
+     */
+    public void removeFormPropertyConfig(FormPropertyConfig config) {
+        throwIfConfigured();
+        formProperties.remove(config.getName());
+    }
+
+    /**
      * Create and return an <code>ActionForm</code> instance appropriate to
      * the information in this <code>FormBeanConfig</code>: dynamic forms
      * (DynaActionForm and subclasses) are instantiated through their
@@ -264,6 +276,29 @@ public class FormBeanConfig extends BaseConfig {
      */
     public boolean getDynamic() {
         return isDynamic();
+    }
+
+    /**
+     * Return whether the dynamic form's property class is restricted.
+     */
+    public boolean isRestricted() {
+        return restricted;
+    }
+
+    /**
+     * Set whether the dynamic form's property class is restricted.
+     */
+    public void setRestricted(boolean restricted) {
+        this.restricted = restricted;
+    }
+
+    /**
+     * Create a form instance and attach the given servlet.
+     */
+    public ActionForm createActionForm(ActionServlet servlet) {
+        ActionForm form = createActionForm();
+        form.setServlet(servlet);
+        return form;
     }
 
     /**

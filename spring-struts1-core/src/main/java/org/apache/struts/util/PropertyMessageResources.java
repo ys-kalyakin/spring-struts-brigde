@@ -22,10 +22,18 @@ import org.springframework.context.support.ResourceBundleMessageSource;
  */
 public class PropertyMessageResources extends MessageResources {
 
+    private static final int MODE_DEFAULT = 0;
+
+    private static final int MODE_JSTL = 1;
+
+    private static final int MODE_RESOURCE_BUNDLE = 2;
+
     /**
      * The Spring message source backing this instance.
      */
     protected transient MessageSource messageSource;
+
+    private int mode = MODE_DEFAULT;
 
     public PropertyMessageResources(MessageResourcesFactory factory,
         String config) {
@@ -69,6 +77,30 @@ public class PropertyMessageResources extends MessageResources {
      */
     public void setMessageSource(MessageSource messageSource) {
         this.messageSource = messageSource;
+    }
+
+    /**
+     * Set the compatibility mode: <code>JSTL</code>,
+     * <code>resource</code>, or <code>default</code>.
+     */
+    public void setMode(String mode) {
+        String value = (mode == null) ? null : mode.trim();
+        if ("jstl".equalsIgnoreCase(value)) {
+            this.mode = MODE_JSTL;
+        } else if ("resource".equalsIgnoreCase(value)) {
+            this.mode = MODE_RESOURCE_BUNDLE;
+        } else {
+            this.mode = MODE_DEFAULT;
+        }
+    }
+
+    /**
+     * Hook retained for subclasses that override locale loading. The Spring
+     * MessageSource loads bundles lazily, so the base implementation is a
+     * no-op.
+     */
+    protected synchronized void loadLocale(String localeKey) {
+        // The backing MessageSource owns locale loading.
     }
 
     @Override
