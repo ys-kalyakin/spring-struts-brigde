@@ -104,9 +104,12 @@ that declares its own class keeps it.
 
 ## Step 4. Annotations on actions and forms (optional)
 
-The annotations are needed only when actions/forms need Spring dependency
-injection; without them the application works in the classic fallback —
-classes are created directly by name from the config.
+The annotations are optional: types declared in `struts-config.xml` are
+auto-registered as Spring beans (actions as singletons, forms as prototypes),
+so constructor and field injection work without them. The annotations make
+the intent explicit and let component scanning register the classes. Direct
+instantiation remains only for a classic `web.xml` deployment without a
+Spring root context.
 
 ```java
 @StrutsAction  // org.apache.struts.action.StrutsAction — singleton bean
@@ -176,10 +179,11 @@ classic actions were shared between requests.
 
 `MessageResourcesMessageSource` now obeys the Spring contract: missing codes
 throw `NoSuchMessageException` unless a default is supplied. Boot's
-application `messageSource` stays primary and receives the Struts bundle as
-its parent, so `spring:message` resolves both `messages.properties` keys and
-Struts keys; named bundles are available under their keys when free. The
-classic `???locale.key???` text remains in the Struts tags.
+application `messageSource` stays primary and the Struts bundle is appended to
+its parent chain (an existing parent is preserved), so `spring:message`
+resolves both `messages.properties` keys and Struts keys; named bundles are
+available under their keys when free. The classic `???locale.key???` text
+remains in the Struts tags.
 
 The request processor sets `LocaleContextHolder` to the Struts session or
 request locale, so `spring:message` follows a language change made through
@@ -289,9 +293,11 @@ section describes the engine hooks.
 
 `org.apache.struts.tiles.TilesRequestProcessor` and
 `RedeployableActionServlet` are available for existing imports and
-`processorClass` values. The engine already resolves Tiles definitions through
-its `TilesDefinitionForwardResolver`; `TilesPreProcessor` is not provided
-because it depends on commons-chain.
+`processorClass` values. The engine resolves Tiles definitions through a
+`TilesDefinitionForwardResolver` registered as a normal Spring bean
+definition. If the application declares its own `DefinitionForwardResolver`,
+that resolver wins and the plugin does not add a second one. `TilesPreProcessor`
+is not provided because it depends on commons-chain.
 
 ## Functional limitations
 

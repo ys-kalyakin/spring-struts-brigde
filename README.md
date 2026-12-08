@@ -30,7 +30,7 @@ A recreation of the **Struts 1** framework on top of modern Spring. An existing 
 | `RequestUtils` | `absoluteURL`, `actionURL`, `printableURL`, `serverURL`, request-state helpers |
 | Configuration | action/forward chain properties, form dynamic/restricted accessors, `ModuleConfig.setPrefix`/removal hooks, message-resource mode/loading hooks, missing `Globals` constants |
 | Public classes | `ImageButtonBean`, `Constants`, `ConfigHelper`, `ConfigHelperInterface`, `ModuleConfigPostProcessor`, `ServletContextWriter`, `ForwardingActionForward`, `RedirectingActionForward`, `RequestActionMapping`, `SessionActionMapping` |
-| Classic deployment | `ActionServlet` request API and web.xml mode, `org.apache.struts.action.RequestProcessor` compatibility type, `TilesRequestProcessor`, `RedeployableActionServlet` |
+| Classic deployment | `ActionServlet` request API and web.xml mode, optional Spring DI through the root context, `org.apache.struts.action.RequestProcessor` compatibility type, `TilesRequestProcessor`, `RedeployableActionServlet` |
 
 Intentionally out of scope: commons-chain (`org.apache.struts.chain.*`) and the dispatcher API, `strutsel`, scripting, JSF/Faces, Tiles 2, and `TilesPreProcessor` (it depends on commons-chain). A non-default `dispatcher` remains a startup error.
 
@@ -43,7 +43,7 @@ Group `io.github.ys-kalyakin.springstruts`:
 | `spring-struts1-core` | the engine: configuration model (commons-digester), request lifecycle (`StrutsHandlerMapping`/`StrutsHandlerAdapter`), the `ActionServlet` facade, `MessageResources` on top of Spring `MessageSource`, the `@StrutsAction`/`@StrutsForm` annotations |
 | `spring-struts1-taglib` | the struts-bean/html/logic/nested tag libraries with the classic URIs and TLDs, plus commons-validator (`ValidatorPlugIn`) |
 | `spring-struts1-tiles` | Tiles definitions, controllers, and `TilesAction` (the 1.x-compatible stack) |
-| `spring-struts1-starter` | Spring Boot auto-configuration of the engine: `spring.struts1.*` properties, front-servlet registration with the classic mapping, `RequestContextFilter`, default-servlet handling for embedded containers |
+| `spring-struts1-starter` | Spring Boot auto-configuration of the engine: `spring.struts1.*` properties, front-servlet registration for the classic mappings plus the root mapping, `RequestContextFilter`, and coexistence with Spring MVC, Actuator and static resources |
 
 The ported weblegacy test applications (`spring-struts1-apps/` — `blank`, `examples`, `cookbook`, `mailreader`) run as the integration-test suite against the assembled starter; [`spring-struts1-apps/demo`](spring-struts1-apps/demo/) is a minimal migration example. The internal [`spring-struts1-test-support`](spring-struts1-test-support/) module holds the embedded-Tomcat test server shared by all integration tests — it is consumed with test scope and never published.
 
@@ -55,18 +55,18 @@ Add the starter (it brings the whole engine) and the tag libraries your JSPs use
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.3</version>
 </dependency>
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-taglib</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.3</version>
 </dependency>
 <!-- Only if you use Tiles: -->
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-tiles</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.3</version>
 </dependency>
 ```
 

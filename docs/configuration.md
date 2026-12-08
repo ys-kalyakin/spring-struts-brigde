@@ -38,13 +38,15 @@ spring.struts1.mapping.url-pattern=*.do,/action/*
 
 Module configs cannot be bound next to the scalar `config` key as a typed map, so they are read from the `Environment` by property name — the classic `config/<prefix>` contract, one property per module prefix.
 
-`Struts1Properties` and the starter's runtime wiring use Spring Boot's `Binder`, so relaxed names and YAML lists work as usual: `urlPattern`, `url-pattern`, `url-pattern[0]` and a YAML list all bind to the same list. The manual `@Import(StrutsEngineConfiguration.class)` has no Boot `Binder`; it uses the first comma-separated pattern, which is enough for URL generation.
+`Struts1Properties` and the starter's runtime wiring use Spring Boot's `Binder`, so relaxed names and YAML lists work as usual: `urlPattern`, `url-pattern`, `url-pattern[0]` and a YAML list all bind to the same list. The manual `@Import(StrutsEngineConfiguration.class)` has no Boot `Binder`; it parses the comma-separated list, routes every pattern, and uses the first one for generated URLs.
 
 ## Root mapping and Spring MVC coexistence
 
 The starter registers the front `DispatcherServlet` for every configured Struts pattern **plus `/`** (deduplicated). The Struts patterns are still the routing contract of `StrutsHandlerMapping`; `/` makes the same servlet the front door for Spring MVC controllers, Actuator endpoints, Boot classpath static resources and webapp-root resources. The container's JSP servlet still owns `*.jsp`, so JSPs are served normally.
 
-Because the root mapping is active, the embedded default-servlet initializer is not registered: Boot's resource handler serves classpath and webapp-root static files, and the JSP servlet serves JSPs. On a standalone container the container's default servlet is untouched. If several patterns are configured, the first one is exposed through `Globals.SERVLET_KEY` and used by Struts tags for generated URLs; all patterns are accepted for routing.
+No separate default-servlet initializer is registered: Boot's resource handler serves classpath and webapp-root static files, and the JSP servlet serves JSPs. On a standalone container the container's default servlet is untouched. If several patterns are configured, the first one is exposed through `Globals.SERVLET_KEY` and used by Struts tags for generated URLs; all patterns are accepted for routing.
+
+The front `DispatcherServlet` also applies the standard Boot MVC dispatch settings (`spring.mvc.dispatch-options-request`, `dispatch-trace-request`, `log-request-details`, `publish-request-handled-events`).
 
 ## Spring MVC interceptors and filters
 
@@ -58,7 +60,7 @@ The `ActionServlet` bean is a facade for the classic configuration contract, not
 
 `MessageResourcesMessageSource` follows the Spring `MessageSource` contract: a missing code without a default throws `NoSuchMessageException`, and a supplied default is returned. The classic `???locale.key???` text remains only in `PropertyMessageResources` for Struts tags.
 
-When Boot creates an application `messageSource` (for example from `messages.properties`), the starter keeps it primary and attaches the Struts bundle as its parent; `spring:message` can therefore resolve both application and Struts keys. Named Struts bundles are registered under their keys (for example `alternate`) when that name is free. A user-defined source that is not an `AbstractMessageSource` cannot receive the parent; the named beans remain available and a warning is logged.
+When Boot creates an application `messageSource` (for example from `messages.properties`), the starter keeps it primary and adds the Struts bundle to its parent chain; `spring:message` can therefore resolve both application and Struts keys. If the application source already has a parent, that parent is preserved and the Struts source is appended after it. Named Struts bundles are registered under their keys (for example `alternate`) when that name is free. A source that is not a `HierarchicalMessageSource` cannot receive the parent; the named beans remain available and a warning is logged.
 
 `PropertyMessageResources` uses the application `MessageSource` when the engine can do so without creating a cycle; in Boot coexistence mode the bridge owns the application chain and the classic bundle keeps its own source.
 

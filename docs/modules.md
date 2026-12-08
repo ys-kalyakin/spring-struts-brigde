@@ -7,7 +7,7 @@ All artifacts are published under the group `io.github.ys-kalyakin.springstruts`
 | `spring-struts1-core` | the engine: configuration model (commons-digester), request lifecycle (`StrutsHandlerMapping`/`StrutsHandlerAdapter`), the `ActionServlet` facade, `MessageResources` on top of Spring `MessageSource`, the `@StrutsAction`/`@StrutsForm` annotations |
 | `spring-struts1-taglib` | the struts-bean/html/logic/nested tag libraries with the classic URIs and TLDs, plus commons-validator (`ValidatorPlugIn`) |
 | `spring-struts1-tiles` | Tiles definitions, controllers, and `TilesAction` (the 1.x-compatible stack) |
-| `spring-struts1-starter` | Spring Boot auto-configuration of the engine: `spring.struts1.*` properties, front-servlet registration with the classic mapping, `RequestContextFilter`, default-servlet handling for embedded containers |
+| `spring-struts1-starter` | Spring Boot auto-configuration of the engine: `spring.struts1.*` properties, front-servlet registration for the classic mappings plus the root mapping, `RequestContextFilter`, and coexistence with Spring MVC, Actuator and static resources |
 
 ## Which artifacts do I need?
 

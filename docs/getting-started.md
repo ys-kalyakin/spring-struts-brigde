@@ -6,18 +6,18 @@ Add the starter (it brings the whole engine) and the tag libraries your JSPs use
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.3</version>
 </dependency>
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-taglib</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.3</version>
 </dependency>
 <!-- Only if you use Tiles: -->
 <dependency>
   <groupId>io.github.ys-kalyakin.springstruts</groupId>
   <artifactId>spring-struts1-tiles</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.3</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ public class SubscribeAction extends Action {
 }
 ```
 
-Without the annotations the application works in the classic fallback — action and form classes are created directly by name from `struts-config.xml`.
+Without the annotations, types declared in `struts-config.xml` are still auto-registered as Spring beans (actions as singletons, forms as prototypes), so constructor and field injection work. Direct instantiation remains only for a classic `web.xml` deployment without a Spring root context.
 
 ## Next steps
 

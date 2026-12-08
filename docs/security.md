@@ -33,6 +33,15 @@ exception handles it. This restores the classic opt-in contract without
 reopening CVE-2006-1546: request data alone can never bypass validation.
 Ordinary requests (without the cancel parameter) validate as before.
 
+## Role authorization
+
+An action mapping with `roles="admin,editor"` runs only when
+`HttpServletRequest.isUserInRole` returns true for at least one listed role.
+Otherwise the engine responds with HTTP 403 and does not populate the form,
+validate, or execute the action. A mapping without `roles` is unrestricted.
+This composes with Spring Security's request wrapper rather than replacing
+URL-based Spring Security rules.
+
 ## Session-form concurrency
 
 A mapping with `scope="session"` (the default) shares one form instance

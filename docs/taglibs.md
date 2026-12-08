@@ -22,9 +22,10 @@ A classic JSP declaration keeps working as is:
 
 The Spring tag library (`spring:message`, `spring:theme`, ...) can be used in
 the same JSP. The application `MessageSource` stays primary, the Struts bundle
-is attached as its parent, and the engine sets `LocaleContextHolder` to the
-locale selected through Struts. A language change made by a Struts action is
-therefore visible to `spring:message` on the next render.
+is appended to its parent chain (an existing parent is preserved), and the
+engine sets `LocaleContextHolder` to the locale selected through Struts. A
+language change made by a Struts action is therefore visible to
+`spring:message` on the next render.
 
 ## Validation
 
